@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.65.0] - 2026-12-03
+
+### Changed
+
+- Scouts and news watches now reach shops that refuse the model's plain page fetch (docket 0.33.0, Rackbops/docket#160; Rod, 2026-12-03: "fix the issues that the watches are having accessing web sites"). That morning's scout reported that DXL's and Cabela's pages returned 403 and that a guessed Duluth Trading address returned 404. A page that refuses WebFetch is now read once more through Firecrawl's plain fetch (`proxy: "basic"`, never a disguising proxy, never eBay), the way web research has done since docket 0.11.0. Runs find a page's address by search or from a page's own links instead of guessing it. A scout's DM ends with "Could not open (refused automated reads): ..." when a site refused both, whatever the number of finds. A news watch's reviewer opens only the pages it was given.
+- A long research summary no longer pushes every finding out of the DM: the first finding's line is kept (docket 0.32.0, Rackbops/docket#158).
+- `@rackbops/docket-core` and `@rackbops/docket-types` move from `^0.31.0` to `^0.33.0`.
+
+### Schema
+
+- No change. Still at 13.
+
 ## [0.64.0] - 2026-11-16
 
 ### Added
