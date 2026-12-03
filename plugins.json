@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T00:31:26.599Z",
+  "generatedAt": "2026-12-03T16:52:28.592Z",
   "plugins": [
     {
       "name": "mcp",
@@ -216,7 +216,7 @@
     {
       "name": "tracker",
       "package": "@rackbops/plugin-tracker",
-      "version": "0.64.0",
+      "version": "0.65.0",
       "description": "The task tracker for Rackbops Clerk: reminders, renewals, price drops, one-off research (on the web, or on pages your own browser gathers and sends in through the task API, with a fuller pass on pages the research could not open) and an interest scout and a news watch (through city-hall, with their findings), a want-list watcher (listing pages you paste, Noble Knight Games product pages you paste (a trusted seller, each copy in stock its own listing), BoardGameGeek through its API once its token is set, Shopify stores' new copies in stock through Firecrawl once its key is set, each shop first checked by one web search through city-hall, eBay through eBay's own Browse API once its keys are set, and eBay and BoardGameGeek listings you send in through the task API or that eBay's saved-search alert emails forwarded to your alert address carry, which the watcher never opens; with the model checking each new listing and its seller first, through city-hall) by slash command, delivered by DM with buttons, and a daily DM at each person's hour of what is due today and overdue, on docket's SQLite store (/allow, /register, /remind, /renewal, /price, /research, /scout, /news, /want, /tasks, /task, /settings, /web, /gift), with a web area for your tasks, history and settings, a web editor to make, change, pause and delete your own tasks (research requests too, made but not changed, and scouts, made and changed), an admin view (with the DMs that did not arrive, raising a person's daily model ceiling, and daily model usage per person), an operator switch that turns the daily budgets off for the alpha, forget-me, a JSON task API with personal API tokens, and a plain-language intake: DM Clerk what you want in your own words, answer its questions, and press Save on the draft it shows",
       "hostApiVersion": 1,
       "intents": [
@@ -396,6 +396,12 @@
       ],
       "releases": [
         {
+          "version": "0.65.0",
+          "publishedAt": "2026-12-03T00:00:00.000Z",
+          "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.65.0",
+          "notes": "### Changed\n\n- Scouts and news watches now reach shops that refuse the model's plain page fetch (docket 0.33.0, Rackbops/docket#160; Rod, 2026-12-03: \"fix the issues that the watches are having accessing web sites\"). That morning's scout reported that DXL's and Cabela's pages returned 403 and that a guessed Duluth Trading address returned 404. A page that refuses WebFetch is now read once more through Firecrawl's plain fetch (`proxy: \"basic\"`, never a disguising proxy, never eBay), the way web research has done since docket 0.11.0. Runs find a page's address by search or from a page's own links instead of guessing it. A scout's DM ends with \"Could not open (refused automated reads): ...\" when a site refused both, whatever the number of finds. A news watch's reviewer opens only the pages it was given.\n- A long research summary no longer pushes every finding out of the DM: the first finding's line is kept (docket 0.32.0, Rackbops/docket#158).\n- `@rackbops/docket-core` and `@rackbops/docket-types` move from `^0.31.0` to `^0.33.0`.\n\n### Schema\n\n- No change. Still at 13."
+        },
+        {
           "version": "0.64.0",
           "publishedAt": "2026-11-16T00:00:00.000Z",
           "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.64.0",
@@ -448,12 +454,6 @@
           "publishedAt": "2026-11-13T00:00:00.000Z",
           "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.54.0",
           "notes": "### Added\n\n- Filter groups (docket 0.27.0, docket#98, #386): a gift group may be `filter: {\"labels\": [...]}` instead of a list, its members the owner's live people carrying every label. It round-trips through the task API's group create, read and `PATCH` (`filter: null` turns it back into a list; docket's refusals are `400 invalid`), the sync preview resolves it over every recipient of the owner -- the list docket's `applyGiftSync` resolves it over again -- so a label moving moves the `previewToken`, and `POST /gifts/groups/<id>/members` refuses one with `409 filter_group` before any dry run or write. On the web page a group can be made from labels, the occasion form previews and saves its matches, and the overview's group filter and choices show it with its labels.\n- Roll over to next year (docket#99): `GET|POST /api/v1/gifts/occasions/<id>/rollover` previews next year's occasion (title, date, shop-by day, roster with each staying person's target and budget, who is left off, and the picked unbought gifts, `?ideaIds=`) with a `previewToken`, and makes exactly that preview, refused as `409 stale_preview` once the token no longer names it. A second rollover to an occasion that already exists (a live one of the same kind, title, year and date) is refused with `409 occasion_exists` whether or not an `Idempotency-Key` is sent; a retry with the same key replays the first answer (api.ts). Another person's occasion is the unknown 404. Under the delegation operations `read_gifts` (GET) and `write_gifts` (POST). On the web page, \"Roll over to next year\" on each occasion opens a review with the gifts to pick and a Set it up button that posts through the same code.\n- Duplicate warnings (docket#100): `POST /gifts/allocations` and a batch's allocation create ask docket's `giftDuplicates` first, and so does a `PATCH` or batch update of an allocation that changes its item, occasion or people (checked as an edit). Not checked (known gaps): a sync's `reassign` decision, restoring an archived gift, and a `PATCH` to an item's link or product key. Docket refuses no write for a warning; this is the host's \"shown when allocating\" step: a warning the body's `repeatOf` does not name is `409 possible_duplicate` with the report (`warnings`, `possible`) and nothing is written, and resending with `repeatOf` set to the warned ids is the owner accepting it (stored on the gift); no refusal is kept under an `Idempotency-Key`, so the resend may reuse the key. Possible duplicates alone never refuse and come back on the `201` as `duplicates`. The web page's gift form shows the warnings and a \"Give it anyway\" that saves with `repeatOf`; `/gift idea` names a possible duplicate in its answer, and a warning would plan nothing and point to the web page.\n\n### Changed\n\n- `@rackbops/docket-core` and `@rackbops/docket-types` 0.27.0 (from 0.26.0). docket's `previewGroupSync` now takes the owner's recipients; every roster preview on the web page resolves filter groups first.\n\n### Schema\n\n- No change. Still at 13."
-        },
-        {
-          "version": "0.53.0",
-          "publishedAt": "2026-11-13T00:00:00.000Z",
-          "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.53.0",
-          "notes": "### Added\n\n- A finding's tags on the task's page and in the task API (#396). `GET /api/v1/tasks/<id>`'s `findings` entries carry `tags`, the finding's tags as stored (additive: nothing existing changes), and the task's page shows them after each finding's time, escaped. A social post finding's tags include `social` and its platform, and once docket#124 is released also `published:<date>` and `read` or `snippet` when the run gave them; until now tags reached the database and nothing else.\n\n### Schema\n\n- No change. Still at 13."
         }
       ]
     },
