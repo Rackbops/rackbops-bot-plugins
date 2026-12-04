@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.66.0] - 2026-12-04
+
+### Changed
+
+- Scouts and news watches no longer give up on a shop after a wrong page (docket 0.34.0, Rackbops/docket#166). Rod's scout of 2026-12-04 got through DXL and Cabela's with Firecrawl's plain fetch but opened DXL's not-found page and a Cabela's promo page, then listed DXL as refused. A not-found page, or one that opens without the items needed, is now a wrong address: the run searches the site for its listing page and tries at most two more addresses a search found. Only a 403, block, CAPTCHA, challenge page or sign-in wall counts as a refusal in the scout's "Could not open" line.
+- A judged eBay look that city-hall refuses because it cannot forget eBay jobs now says so in its DM, rather than only "the check failed" (docket 0.34.0, Rackbops/docket#164, closes Rackbops/docket#110).
+- `@rackbops/docket-core` and `@rackbops/docket-types` move from `^0.33.0` to `^0.34.0`.
+
+### Schema
+
+- No change. Still at 13.
+
 ## [0.65.0] - 2026-12-03
 
 ### Changed
