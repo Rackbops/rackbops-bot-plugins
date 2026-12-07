@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T21:36:23.676Z",
+  "generatedAt": "2026-12-07T00:59:50.990Z",
   "plugins": [
     {
       "name": "mcp",
@@ -216,7 +216,7 @@
     {
       "name": "tracker",
       "package": "@rackbops/plugin-tracker",
-      "version": "0.66.0",
+      "version": "0.67.0",
       "description": "The task tracker for Rackbops Clerk: reminders, renewals, price drops, one-off research (on the web, or on pages your own browser gathers and sends in through the task API, with a fuller pass on pages the research could not open) and an interest scout and a news watch (through city-hall, with their findings), a want-list watcher (listing pages you paste, Noble Knight Games product pages you paste (a trusted seller, each copy in stock its own listing), BoardGameGeek through its API once its token is set, Shopify stores' new copies in stock through Firecrawl once its key is set, each shop first checked by one web search through city-hall, eBay through eBay's own Browse API once its keys are set, and eBay and BoardGameGeek listings you send in through the task API or that eBay's saved-search alert emails forwarded to your alert address carry, which the watcher never opens; with the model checking each new listing and its seller first, through city-hall) by slash command, delivered by DM with buttons, and a daily DM at each person's hour of what is due today and overdue, on docket's SQLite store (/allow, /register, /remind, /renewal, /price, /research, /scout, /news, /want, /tasks, /task, /settings, /web, /gift), with a web area for your tasks, history and settings, a web editor to make, change, pause and delete your own tasks (research requests too, made but not changed, and scouts, made and changed), an admin view (with the DMs that did not arrive, raising a person's daily model ceiling, and daily model usage per person), an operator switch that turns the daily budgets off for the alpha, forget-me, a JSON task API with personal API tokens, and a plain-language intake: DM Clerk what you want in your own words, answer its questions, and press Save on the draft it shows",
       "hostApiVersion": 1,
       "intents": [
@@ -396,6 +396,12 @@
       ],
       "releases": [
         {
+          "version": "0.67.0",
+          "publishedAt": "2026-12-07T00:00:00.000Z",
+          "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.67.0",
+          "notes": "### Changed\n\n- Scout and news DMs are no longer cut short (docket 0.35.0, Rackbops/docket#168; Rod, 2026-12-06: \"docket is truncating, why?\"). Each scout explanation and \"Fewer than 5\" note, and each news summary, was cut at 300 characters with \"...\", and a DM past one Discord message dropped its last lines. The caps are now 900 (the model is asked to stay under 450), and a long scout or news DM is split between lines into several messages, as want-list DMs already are.\n- `@rackbops/docket-core` and `@rackbops/docket-types` move from `^0.34.0` to `^0.35.0`.\n\n### Schema\n\n- No change. Still at 13."
+        },
+        {
           "version": "0.66.0",
           "publishedAt": "2026-12-04T00:00:00.000Z",
           "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.66.0",
@@ -448,12 +454,6 @@
           "publishedAt": "2026-11-14T00:00:00.000Z",
           "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.57.0",
           "notes": "### Fixed\n\n- `/want source: nobleknight` (0.52.0) refused every product page: the bot's Fetch port hands a page back rebuilt for price extraction, which takes the markup apart, so docket's `nobleKnightSource` found no copy rows it could read and counted a changed layout (\"I could not read Noble Knight's page just now\"). Rod's first two watches failed that way on 2026-11-14. A Noble Knight read now asks the port for the page as sent (a new `RAW_BODY` directive, never sent, like `NEVER_EBAY`), still fenced and capped at 3 MB. Every other read is rebuilt as before. The tests had faked the port, so they never saw the rebuild; one now reads through the real fenced fetch. A raw read refuses a redirect to another site, so no other site's page reaches Noble Knight's parser.\n- The shop check could let an unchecked Shopify listing through (docket#128, the release blocker for docket#120). With the execute lane off, the shop list was not passed to Shopify watches at all, so they told every listing unmarked, even from a flagged shop. It is now always passed: a shop that passed is told, a flagged one is kept out, and one with no fresh check is held, its request kept until the lane runs it. A check is recorded only when its run reports a web search (docket 0.28.0's `webSearches`, from the CLI's `modelUsage`, which the result now carries through: `readJobResult` keeps it). A flagged shop stays flagged after a re-check that finds too little. Every \"ok\" and \"unknown\" stored before this is dropped once on start, so each such shop is checked again; a flagged shop stays flagged. **Deploy docket-runner with Rackbops/docket-runner#63 first**: an older runner passes no `modelUsage`, so every check counts no search, records nothing, and is asked (and charged) again on each look while every Shopify listing stays held.\n\n### Changed\n\n- `@rackbops/docket-core` and `@rackbops/docket-types` 0.28.0 (from 0.27.0): a want-list watch holds a listing priced at 150% or more of its usual price (docket#144), kept as a `price-spike` finding and never DMed; Noble Knight pages are read in linear time on any body.\n\n### Schema\n\n- No version change; still at 13. A new table, `shop_check_marks`, made IF NOT EXISTS beside the shop tables, holds the one-time mark above; it names no person."
-        },
-        {
-          "version": "0.56.0",
-          "publishedAt": "2026-11-13T00:00:00.000Z",
-          "url": "https://github.com/Rackbops/rackbops-bot-plugins/releases/tag/tracker-v0.56.0",
-          "notes": "### Changed\n\n- The research help texts stop offering Bluesky as a searched platform (#400; Rackbops/docket#125, roshne's decision of 2026-11-13: Bluesky's public search refuses automated readers, so docket 0.27.0 leaves it out of the `auto` set and searches it for nobody until a Bluesky service exists). `social`'s error text, the web form's help and the README name YouTube, TikTok and Instagram and say `bluesky` is accepted but not searched; the `/research` option's example names YouTube and TikTok. `bluesky` is still accepted, so an older request keeps working, and the confirmation reply names only what docket will search (`socialPlatforms`) and, from docket's own filter, what the list named that it will not (\"social posts from YouTube (Bluesky is not searched)\"; a list of Bluesky alone reads \"no social posts (Bluesky is not searched)\"). The stored value is unchanged. Needs docket-types 0.27.0 or later for the help texts and the tests to be true (the reply follows `socialPlatforms` either way), which 0.54.0 pins.\n\n### Schema\n\n- No change. Still at 13."
         }
       ]
     },
