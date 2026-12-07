@@ -10,6 +10,17 @@
 
 - No change. Still at 13.
 
+## [0.67.0] - 2026-12-07
+
+### Changed
+
+- Scout and news DMs are no longer cut short (docket 0.35.0, Rackbops/docket#168; Rod, 2026-12-06: "docket is truncating, why?"). Each scout explanation and "Fewer than 5" note, and each news summary, was cut at 300 characters with "...", and a DM past one Discord message dropped its last lines. The caps are now 900 (the model is asked to stay under 450), and a long scout or news DM is split between lines into several messages, as want-list DMs already are.
+- `@rackbops/docket-core` and `@rackbops/docket-types` move from `^0.34.0` to `^0.35.0`.
+
+### Schema
+
+- No change. Still at 13.
+
 ## [0.66.0] - 2026-12-04
 
 ### Changed
