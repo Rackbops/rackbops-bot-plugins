@@ -1,4 +1,4 @@
-import { deleteIdleRun, materialize, RUN_NOW_PREFIX, type Task, type User } from "@rackbops/docket-core";
+import { deleteIdleRun, dropOwed, materialize, RUN_NOW_PREFIX, type Task, type User } from "@rackbops/docket-core";
 import { NO_SUCH_TASK, ownTask, type TrackerDeps } from "./actions.js";
 import { TASK_BUSY } from "./locks.js";
 
@@ -14,6 +14,16 @@ import { TASK_BUSY } from "./locks.js";
  * - A resume sets it `active` again and gives it its next run (docket's catch-up: a run missed while
  *   paused fires once, late). A task paused for failed DMs resumes as `/task resume` always did,
  *   without the recipients who could not be DMed.
+ * - Done (the web's Done) ends the task as finished, as docket ends one whose type says it is
+ *   complete (dispatch.ts `complete`): status `done`, a `completed` event, its queued runs that have
+ *   not fired dropped. It is for the owner who is through with a task: a watch whose thing they
+ *   found, or one they paused and no longer want. A DM's Done or `/task done` answers a fired run,
+ *   is refused on a paused task, and ends the task only where its type says so (a watch, a price
+ *   tracker, a one-off reminder); this needs no fired run, works on a paused task and ends any type.
+ *   The sends the task still owed end unsent: the owner is done with it, so a held or retried DM
+ *   about it is not sent later. A run already under way is kept, as deleteIdleRun keeps it: a Job
+ *   out is collected and charged but docket drops its outcome on a done task (dispatch.ts
+ *   `runOne`); a fired run put back after an error finishes, and may still send once.
  * - A delete archives: the task leaves every list and nothing more is sent, its queued runs that
  *   have not fired are dropped (one fired and put back to finish is kept: docket finishes it, and
  *   ends what it still owed unsent, as for any archived task), and its history stays on record (an admin can see every task, plan 1.1). The store has
@@ -91,6 +101,28 @@ async function resumeLocked(d: TrackerDeps, user: User, taskId: string): Promise
   for (const id of removed) names.push((await d.store.getUser(id))?.displayName ?? id);
   const without = names.length > 0 ? `, without ${names.join(", ")}` : "";
   return { ok: true, text: `Resumed \`${task.id}\`${without}.` };
+}
+
+/** The web's Done: the owner's live task, active or paused, ends as finished. */
+export function finishTask(d: TrackerDeps, user: User, taskId: string): Promise<Done> {
+  // On DeliveryHealth's lock too, as a pause is: a resume for failed DMs never lands between the
+  // read and the write here.
+  return locked(d, taskId, () => d.health.exclusive(() => finishLocked(d, user, taskId)));
+}
+
+async function finishLocked(d: TrackerDeps, user: User, taskId: string): Promise<Done> {
+  const task = await ownLiveTask(d, user, taskId);
+  if (!task) return { ok: false, error: NO_SUCH_TASK };
+  if (!editable(task)) return { ok: false, error: "That task is done already." };
+  const now = d.clock.now();
+  const at = now.toISOString();
+  for (const o of await d.store.listOccurrences({ taskId: task.id })) {
+    if (o.status === "queued") await deleteIdleRun(d.store, o);
+    await dropOwed(d.store, await d.store.listDeliveries({ occurrenceId: o.id }), "the owner marked the task done", now);
+  }
+  await d.store.updateTask(task.id, { status: "done", at });
+  await d.store.addTaskEvent({ taskId: task.id, actorId: user.id, kind: "completed", detail: "marked done by the owner", at });
+  return { ok: true, text: `Marked \`${task.id}\` ${task.title} done.` };
 }
 
 export function deleteTask(d: TrackerDeps, user: User, taskId: string): Promise<Done> {

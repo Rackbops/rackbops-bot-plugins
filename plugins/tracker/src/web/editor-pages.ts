@@ -394,11 +394,29 @@ export function confirmDeletePage(v: Viewer, task: Task): string {
   );
 }
 
+/** The second step of Done: nothing ends until this form's button is pressed. */
+export function confirmFinishPage(v: Viewer, task: Task): string {
+  return framed(
+    v,
+    `Mark ${task.title} done`,
+    html`<section class="rb-card">
+<h1>Mark ${task.title} done?</h1>
+<p>It stops for good and leaves your lists. A DM about it that has not gone out yet is not sent, and a check already waiting on the model is dropped. Its history and what it found stay on its page. There is no undoing this: to start again, make a new one.</p>
+<form method="post" action="${taskHref(v, task.id, "finish")}" class="tr-row">
+<input type="hidden" name="csrf" value="${v.csrf}">
+<input type="hidden" name="confirm" value="yes">
+<button class="rb-btn rb-btn--primary" type="submit">Done</button>
+<a class="rb-btn rb-btn--ghost" href="${taskHref(v, task.id)}">Keep it</a>
+</form>
+</section>`,
+  );
+}
+
 function post(v: Viewer, task: Task, action: string, label: string, style: string): Html {
   return html`<form method="post" action="${taskHref(v, task.id, action)}"><input type="hidden" name="csrf" value="${v.csrf}"><button class="rb-btn ${style} rb-btn--sm" type="submit">${label}</button></form>`;
 }
 
-/** The owner's controls on their task's page: edit, pause or resume, delete. None once it is deleted. */
+/** The owner's controls on their task's page: edit, pause or resume, done, delete. None once it is deleted. */
 export function ownerControls(v: Viewer, task: Task): Html | null {
   if (task.status === "archived") return null;
   const live = task.status === "active" || task.status === "paused";
@@ -407,6 +425,7 @@ export function ownerControls(v: Viewer, task: Task): Html | null {
 ${live && editor ? html`<a class="rb-btn rb-btn--primary rb-btn--sm" href="${taskHref(v, task.id, "edit")}">Edit</a>` : null}
 ${task.status === "active" ? post(v, task, "pause", "Pause", "rb-btn--ghost") : null}
 ${task.status === "paused" ? post(v, task, "resume", "Resume", "rb-btn--accent") : null}
+${live ? post(v, task, "finish", "Done", "rb-btn--ghost") : null}
 ${post(v, task, "delete", "Delete", "rb-btn--danger")}
 </div>`;
 }
@@ -417,6 +436,7 @@ export const NOTICES: Readonly<Record<string, string>> = {
   saved: "Saved.",
   paused: "Paused: nothing is sent until you resume it.",
   resumed: "Resumed.",
+  finished: "Marked done: it has left your lists. Its history is kept.",
   deleted: "Deleted. Its history is kept.",
 };
 
