@@ -89,6 +89,14 @@ describe("confirm words", () => {
     const made = await call(w.plugin, "POST", "/new/wantlist", { jar, origin: ORIGIN, form: { csrf, name, source: "ebay", exclude: "", confirm: "investigator, AHC81", unconfirmed: "" } });
     expect(made.status).toBe(303);
     expect(await (await call(w.plugin, "GET", "/tasks/t1/edit", { jar })).text()).toContain('name="confirm" type="text" value="investigator, AHC81"');
+    // An edit keeps one too, on the web and over the task API.
+    const edited = await call(w.plugin, "POST", "/tasks/t1/edit", { jar, origin: ORIGIN, form: { csrf, name, max: "", currency: "", exclude: "", confirm: "investigator, innsmouth", unconfirmed: "", hours: "" } });
+    expect(edited.status).toBe(303);
+    expect(await (await call(w.plugin, "GET", "/tasks/t1/edit", { jar })).text()).toContain('name="confirm" type="text" value="investigator, innsmouth"');
+    const token = await makeToken(w, jar);
+    const patched = await api(w.plugin, "PATCH", "/tasks/t1", { token, body: { confirm: "AHC81" } });
+    expect(patched.status).toBe(200);
+    expect((await patched.json()).task.settings.confirm).toBe("AHC81");
   });
 
   it("over the task API: listed by GET /types, shown in settings, kept, cleared, and refused when unconfirmed is left alone", async () => {
