@@ -16,6 +16,7 @@ import { ApiTokens, MAX_TOKENS_PER_PERSON } from "./api-tokens.js";
 import { NOT_FOUND_MESSAGE, refusal } from "./api-tasks.js";
 import { MEMBER_GRACE_MS, MEMBER_RECHECK_MS } from "./app.js";
 import { READING, SLOW_PAGE, WEB_READ_MS, type Writer } from "./editor.js";
+import { fieldsFor, labelled, type NewType } from "./editor-pages.js";
 import { sha256 } from "./secrets.js";
 import { MAX_CREATIONS_PER_HOUR, TOKEN_NOT_SENT, TOO_MANY_CREATED } from "./tokens.js";
 import {
@@ -499,7 +500,7 @@ describe("tasks", () => {
     expect(a).toEqual(b);
   });
 
-  it("a refusal is the rule's own words, as the web editor shows them; nothing is made", async () => {
+  it("a refusal is the rule's own words, as the web editor shows them with each field named by its label; nothing is made", async () => {
     const w = await setup();
     const csrf = await csrfOf(w.plugin, w.larry);
     const cases: [Record<string, unknown>, string][] = [
@@ -519,7 +520,7 @@ describe("tasks", () => {
       const { type, ...fields } = input;
       const web = await form(w.plugin, w.larry, csrf, `/new/${String(type)}`, Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, String(v)])));
       expect(web.status).toBe(400);
-      expect(alertText(await web.text())).toBe(reason.replaceAll("`", ""));
+      expect(alertText(await web.text())).toBe(labelled(reason, fieldsFor(type as NewType, "new")).replaceAll("`", ""));
     }
     w.shop.price = null;
     const noPrice = await api(w.plugin, "POST", "/tasks", { token: w.token, body: { type: "price", url: SHOP } });

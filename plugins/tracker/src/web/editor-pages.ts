@@ -148,7 +148,7 @@ const JUDGE_OPTIONS = [["yes", "yes: the model checks each new listing and its s
 /** `/want`'s limits, the same on an edit (but for what an empty number means): where it looks is fixed once made. */
 /** A plain watch's `confirm` and `unconfirmed` (docket 0.20.0). */
 const CONFIRM_FIELDS: readonly Field[] = [
-  { name: "confirm", label: "Double-check titles without", kind: "text", maxlength: MAX_CONFIRM_TEXT, help: "Words or phrases, separated by commas, that say a listing is the thing, such as campaign. A listing whose title has none is read in full where the source can (eBay's item specifics and description), then DMed if that has one, and otherwise DMed marked to check. For a plain watch only (judge: no). Leave it empty to check nothing." },
+  { name: "confirm", label: "Double-check titles without", kind: "text", maxlength: MAX_CONFIRM_TEXT, help: "Words or phrases, separated by commas, that say a listing is the thing, such as campaign. A listing whose title has none is read in full where the source can (eBay's item specifics and description), then DMed if that has one, and otherwise DMed marked to check. A word the watch already searches eBay or Shopify for is in every listing found there, so it confirms them all. For a plain watch only (judge: no). Leave it empty to check nothing." },
   { name: "unconfirmed", label: "Then leave out ones with", kind: "text", maxlength: MAX_CONFIRM_TEXT, help: "Words or phrases, separated by commas: a listing that the words above did not confirm is left out when its title or full listing has any of them, such as investigator. Needs the words above. Leave it empty to leave none out." }
 ];
 
@@ -306,8 +306,17 @@ ${help}
 </div>`;
 }
 
-function alert(error: string | undefined): Html | null {
-  return error ? html`<div class="rb-alert rb-alert--danger" role="alert"><p class="rb-alert__title">Not saved</p><p>${prose(error)}</p></div>` : null;
+/**
+ * A refusal in the form's own words: the checks name a field as `/want` and the task API spell it
+ * (`confirm`), so each field the form shows is named by its label instead ("Double-check titles
+ * without"; Rod, 2026-12-07, when the two did not match).
+ */
+export function labelled(error: string, fields: readonly Field[]): string {
+  return fields.reduce((text, f) => text.replaceAll(`\`${f.name}\``, `"${f.label}"`), error);
+}
+
+function alert(error: string | undefined, fields: readonly Field[]): Html | null {
+  return error ? html`<div class="rb-alert rb-alert--danger" role="alert"><p class="rb-alert__title">Not saved</p><p>${prose(labelled(error, fields))}</p></div>` : null;
 }
 
 export function taskHref(v: Viewer, id: string, action = ""): string {
@@ -337,7 +346,7 @@ export function newTaskPage(v: Viewer, type: NewType, values: Values, error?: st
   const intro = text ? html`<p class="rb-muted">${text}</p>` : null;
   const form = off
     ? html`<div class="rb-alert rb-alert--warning" role="status"><p>${prose(off)}</p></div>`
-    : html`${alert(error)}
+    : html`${alert(error, fieldsFor(type, "new"))}
 <form method="post" action="${v.base}/new/${type}" class="tr-stack">
 <input type="hidden" name="csrf" value="${v.csrf}">
 ${fieldsFor(type, "new").map((f) => field(f, values))}
@@ -366,7 +375,7 @@ export function editTaskPage(v: Viewer, task: Task, values: Values, o: { now: st
 <h1>Edit ${task.title}</h1>
 <p class="rb-muted">Now: ${o.now}.${task.status === "paused" ? " Paused." : ""}</p>
 ${o.page ? html`<p class="rb-muted">${task.type === "wantlist" || task.type === "wantjudge" ? html`Looking at: ${o.page}. To look somewhere else, make a new watch.` : html`Page: ${o.page}. To track another page, make a new price tracker.`}</p>` : null}
-${alert(o.error)}
+${alert(o.error, fieldsFor(type, "edit"))}
 <form method="post" action="${taskHref(v, task.id, "edit")}" class="tr-stack">
 <input type="hidden" name="csrf" value="${v.csrf}">
 ${fieldsFor(type, "edit").map((f) => field(f, values))}

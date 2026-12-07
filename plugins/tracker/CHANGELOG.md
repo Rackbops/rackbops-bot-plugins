@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.69.0] - 2026-12-07
+
+### Changed
+
+- A want-list watch takes a `confirm` word it searches for (Rod, 2026-12-07, on "The Innsmouth Conspiracy Investigator Expansion AHC81": "it seems to be catching on this, which is not confirm"). A one-word `confirm` entry that a Shopify or eBay-API watch searches for was refused, since every listing found there has it, so nothing would be double-checked; but that is what an empty field does too, so the refusal only stopped a watch from being saved. Such a word is now kept, on `/want`, the web editor and the task API, new or edited; the field's help on the web says it confirms every listing found there. `exclude` still refuses a searched word, which would leave out every listing.
+- The web editor's "Not saved" names each field by the label the form shows, not the name `/want` and the task API use: "Double-check titles without" has "...", not `confirm` has "...". The task API's and `/want`'s refusals are unchanged.
+
+### Schema
+
+- No change. Still at 13.
+
 ## [0.68.0] - 2026-12-07
 
 ### Added

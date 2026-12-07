@@ -62,14 +62,41 @@ describe("confirm words", () => {
     expect(plain).not.toContain("the model looks at each listing");
   });
 
-  it("refuses a confirm word an eBay watch searches for, and says it reads the full listing", async () => {
+  it("keeps a confirm word an eBay watch searches for (Rod, 2026-12-07), and says it reads the full listing", async () => {
     const ebayFetch = (async () => new Response(JSON.stringify({ total: 0, itemSummaries: [] }), { status: 200 })) as unknown as typeof fetch;
     const w = await world({ fetch: shop(), env: { TRACKER_EBAY_CLIENT_ID: "app-id", TRACKER_EBAY_CLIENT_SECRET: "cert-id" }, ebayFetch });
     await people(w.plugin);
     const target = "Arkham Horror Edge of the Earth";
-    expect(await slash(w.plugin, "want", LARRY, { strings: { name: "Arkham", source: "ebay", target, confirm: "earth" } })).toContain('`confirm` has "earth", a word this watch searches for');
+    const kept = await slash(w.plugin, "want", LARRY, { strings: { name: "Arkham", source: "ebay", target, confirm: "earth" } });
+    expect(kept).toContain("Watching `t1`");
+    expect(kept).not.toContain("a word this watch searches for");
     const made = await slash(w.plugin, "want", LARRY, { strings: { name: "Arkham", source: "ebay", target, confirm: "campaign", unconfirmed: "investigator" } });
     expect(made).toContain("I read it in full through eBay's API (its item specifics and description)");
+  });
+
+  it("the web form saves Rod's watch: confirm words that are all in its eBay search; a refusal names the form's label", async () => {
+    const ebayFetch = (async () => new Response(JSON.stringify({ total: 0, itemSummaries: [] }), { status: 200 })) as unknown as typeof fetch;
+    const w = await world({ fetch: shop(), env: { TRACKER_EBAY_CLIENT_ID: "app-id", TRACKER_EBAY_CLIENT_SECRET: "cert-id" }, ebayFetch });
+    await people(w.plugin);
+    const jar = await signIn(w.plugin, LARRY);
+    const csrf = await csrfOf(w.plugin, jar);
+    const name = "The Innsmouth Conspiracy Investigator Expansion AHC81";
+    const refused = await call(w.plugin, "POST", "/new/wantlist", { jar, origin: ORIGIN, form: { csrf, name, source: "ebay", exclude: "investigator", confirm: "", unconfirmed: "" } });
+    expect(refused.status).toBe(400);
+    const page = await refused.text();
+    expect(page).toContain("&quot;Leave out titles with&quot; has &quot;investigator&quot;, a word this watch searches for");
+    expect(page).not.toContain("<code>exclude</code>");
+    const made = await call(w.plugin, "POST", "/new/wantlist", { jar, origin: ORIGIN, form: { csrf, name, source: "ebay", exclude: "", confirm: "investigator, AHC81", unconfirmed: "" } });
+    expect(made.status).toBe(303);
+    expect(await (await call(w.plugin, "GET", "/tasks/t1/edit", { jar })).text()).toContain('name="confirm" type="text" value="investigator, AHC81"');
+    // An edit keeps one too, on the web and over the task API.
+    const edited = await call(w.plugin, "POST", "/tasks/t1/edit", { jar, origin: ORIGIN, form: { csrf, name, max: "", currency: "", exclude: "", confirm: "investigator, innsmouth", unconfirmed: "", hours: "" } });
+    expect(edited.status).toBe(303);
+    expect(await (await call(w.plugin, "GET", "/tasks/t1/edit", { jar })).text()).toContain('name="confirm" type="text" value="investigator, innsmouth"');
+    const token = await makeToken(w, jar);
+    const patched = await api(w.plugin, "PATCH", "/tasks/t1", { token, body: { confirm: "AHC81" } });
+    expect(patched.status).toBe(200);
+    expect((await patched.json()).task.settings.confirm).toBe("AHC81");
   });
 
   it("over the task API: listed by GET /types, shown in settings, kept, cleared, and refused when unconfirmed is left alone", async () => {
