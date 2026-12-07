@@ -141,7 +141,7 @@ describe("reminders", () => {
       [{ text: `<b>"hi"</b>`, when: "", repeat: "none" }, "Say when"],
       [{ text: `<b>"hi"</b>`, when: "blorp", repeat: "none" }, ""],
       [{ text: "x".repeat(1501), when: "tomorrow", repeat: "none" }, "longer than 1500 characters"],
-      [{ text: "hi", when: "", repeat: "hourly" }, "<code>repeat</code> is once, daily, weekly or monthly."],
+      [{ text: "hi", when: "", repeat: "hourly" }, "&quot;Repeat&quot; is once, daily, weekly or monthly."],
     ] as const) {
       const res = await post(w.plugin, w.larry, w.csrf, "/new/reminder", form);
       expect(res.status).toBe(400);
@@ -256,10 +256,10 @@ describe("renewals", () => {
       [{ currency: "US" }, "three-letter code"],
       [{ renews: "2026-09-30" }, "That date has passed"],
       [{ renews: "12/01/2026" }, "YYYY-MM-DD"],
-      [{ unit: "hour" }, "<code>unit</code> is yearly, monthly, weekly or daily."],
-      [{ every: "0" }, "<code>every</code> is a whole number from 1 to 100."],
-      [{ every: "1.5" }, "<code>every</code> is a whole number from 1 to 100."],
-      [{ lead: "366" }, "<code>lead</code> is a whole number of days from 0 to 365."],
+      [{ unit: "hour" }, "&quot;Renews&quot; is yearly, monthly, weekly or daily."],
+      [{ every: "0" }, "&quot;Every how many of those&quot; is a whole number from 1 to 100."],
+      [{ every: "1.5" }, "&quot;Every how many of those&quot; is a whole number from 1 to 100."],
+      [{ lead: "366" }, "&quot;Days before the date to ask&quot; is a whole number of days from 0 to 365."],
       [{ note: "n".repeat(301) }, "The note is longer than 300 characters."],
     ] as const) {
       const res = await post(w.plugin, w.larry, w.csrf, "/new/renewal", { ...NETFLIX, ...change });
@@ -324,11 +324,11 @@ describe("price trackers", () => {
     w.shop.price = 100;
     for (const [form, reason] of [
       [{ url: "ftp://shop.example/x" }, "http"],
-      [{ url: SHOP, hours: "169" }, "<code>hours</code> is a whole number from 1 to 168."],
-      [{ url: SHOP, hours: "0x10" }, "<code>hours</code> is a whole number from 1 to 168."],
-      [{ url: SHOP, drop: "95" }, "<code>drop</code> is a percentage from 1 to 90."],
-      [{ url: SHOP, baseline: "lowest" }, "<code>baseline</code> is first, last or peak."],
-      [{ url: SHOP, near: "p".repeat(101) }, "<code>near</code> is longer than 100 characters."],
+      [{ url: SHOP, hours: "169" }, "&quot;Hours between checks&quot; is a whole number from 1 to 168."],
+      [{ url: SHOP, hours: "0x10" }, "&quot;Hours between checks&quot; is a whole number from 1 to 168."],
+      [{ url: SHOP, drop: "95" }, "&quot;Alert on a drop of at least (percent)&quot; is a percentage from 1 to 90."],
+      [{ url: SHOP, baseline: "lowest" }, "&quot;Measure the drop from&quot; is first, last or peak."],
+      [{ url: SHOP, near: "p".repeat(101) }, "&quot;Words just before the price&quot; is longer than 100 characters."],
     ] as const) {
       res = await post(w.plugin, w.larry, w.csrf, "/new/price", form);
       expect(res.status).toBe(400);

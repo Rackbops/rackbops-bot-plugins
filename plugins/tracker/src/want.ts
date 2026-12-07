@@ -91,8 +91,10 @@ import { CURRENCY_LENGTH, MAX_CONFIRM_TEXT, MAX_EXCLUDE_TEXT, MAX_TITLE, MAX_URL
  * `notes` (docket 0.22.0, L3 of #368): a judged watch's notes for the model, in the owner's words
  * (`notesPlan`): what counts, what to skip. Editable, cleared by an empty field or `-`; refused on a
  * plain watch.
- * `unconfirmed` needs `confirm`; for a Shopify or eBay-API watch, a one-word `confirm` entry that it
- * searches for is refused, since every listing it finds would confirm.
+ * `unconfirmed` needs `confirm`. A `confirm` word the watch searches for (Shopify, eBay's API) is kept:
+ * every listing found there has it and so is confirmed, which is what an empty field does too, so
+ * nothing is lost (Rod, 2026-12-07: "it seems to be catching on this, which is not confirm"). Only
+ * `exclude` refuses a searched word, since that would leave out every listing.
  */
 
 export const MAX_WANT_TASKS = 20;
@@ -255,11 +257,15 @@ export function notesPlan(notes: string | undefined, judged: boolean): Plan<{ no
 
 export const UNCONFIRMED_ALONE = "`unconfirmed` rules out listings that `confirm` did not confirm, so it needs `confirm` words too.";
 
-/** A watch's `confirm` and `unconfirmed` words, by `wordsPlan`; `judged` refuses either. */
-export function confirmPlan(confirm: string | undefined, unconfirmed: string | undefined, words: string | null, judged: boolean): Plan<{ confirm: string[]; unconfirmed: string[] }> {
-  const c = wordsPlan("confirm", confirm, MAX_CONFIRM_TEXT, words, "campaign", "so every listing it finds would confirm", true);
+/**
+ * A watch's `confirm` and `unconfirmed` words, by `wordsPlan`; `judged` refuses either. Neither
+ * refuses a word the watch searches for: such a `confirm` word confirms every listing found there,
+ * as an empty field would.
+ */
+export function confirmPlan(confirm: string | undefined, unconfirmed: string | undefined, judged: boolean): Plan<{ confirm: string[]; unconfirmed: string[] }> {
+  const c = wordsPlan("confirm", confirm, MAX_CONFIRM_TEXT, null, "campaign", null, true);
   if (!c.ok) return c;
-  const u = wordsPlan("unconfirmed", unconfirmed, MAX_CONFIRM_TEXT, words, "investigator", null, true);
+  const u = wordsPlan("unconfirmed", unconfirmed, MAX_CONFIRM_TEXT, null, "investigator", null, true);
   if (!u.ok) return u;
   if (judged && (c.words.length > 0 || u.words.length > 0)) return { ok: false, error: CONFIRM_JUDGED };
   if (u.words.length > 0 && c.words.length === 0) return { ok: false, error: UNCONFIRMED_ALONE };
@@ -514,7 +520,7 @@ export async function startWant(d: TrackerDeps, user: User, input: WantInput): P
   if (capped) return { ok: false, error: capped };
   const excluded = excludePlan(input.exclude, words);
   if (!excluded.ok) return excluded;
-  const confirmed = confirmPlan(input.confirm, input.unconfirmed, words, judged.judge);
+  const confirmed = confirmPlan(input.confirm, input.unconfirmed, judged.judge);
   if (!confirmed.ok) return confirmed;
   const noted = notesPlan(input.notes, judged.judge);
   if (!noted.ok) return noted;
@@ -708,7 +714,6 @@ async function editWantLocked(d: TrackerDeps, user: User, taskId: string, input:
   const confirmed = confirmPlan(
     input.confirm !== undefined ? input.confirm : wordsText(config.confirm),
     input.unconfirmed !== undefined ? input.unconfirmed : wordsText(config.unconfirmed),
-    searchedBy,
     task.type === "wantjudge",
   );
   if (!confirmed.ok) return confirmed;
