@@ -223,7 +223,7 @@ sees a task without its `config` and `state` (docket 0.5.0): the request's conte
 owner's.
 
 **One task at a time.** A task's runs, the answers to them (buttons, `/task done`, Reply) and its
-edits (the editor, pause, resume, delete, a zone or hour change) take that task's lock
+edits (the editor, pause, resume, Done, delete, a zone or hour change) take that task's lock
 (`src/locks.ts`), so none of them overlap. The notify and poll ticks run one pass per task that has
 work; an answer that lands while its own task runs waits for that pass. The execute tick is the
 exception: it can wait on city-hall, so an answer or edit about a task it holds does not wait but
@@ -244,11 +244,11 @@ served at a hashed path, cached for a year).
 | Path | What |
 |---|---|
 | `/` | My tasks: the same list as `/tasks` (active tasks owned and received, next run in your zone; paused ones and why), each linking to its history, and links to make a new one. |
-| `/tasks/<id>` | A task's history: the same as `/task history`, for the owner, an accepted recipient or an admin. Anyone else gets the same 404 as an unknown id. The owner also sees Edit (not for a research request), Pause or Resume, and Delete. |
+| `/tasks/<id>` | A task's history: the same as `/task history`, for the owner, an accepted recipient or an admin. Anyone else gets the same 404 as an unknown id. The owner also sees Edit (not for a research request), Pause or Resume, Done (0.68.0) and Delete; once done, only Delete. |
 | `/new/wantlist` | A new want-list watch (GET, POST), by `/want`'s rules (`judge` too, yes or no): "Where to look" is a box to tick for each place (a page, BGG, eBay, Shopify, Noble Knight; since 0.61.0), each with its own target box below (`target_<source>`); one watch looks in every place ticked. Its edit changes the name, top price, currency, exclude, confirm and unconfirmed words and hours; an emptied top price, currency, exclude, confirm or unconfirmed field clears it, and where it looks -- an inbox watch's key and words too -- stays as made. |
 | `/new/reminder`, `/new/renewal`, `/new/price`, `/new/research`, `/new/scout`, `/new/news` | The editor's new-task forms (GET), and making one (POST). Each form, `/new/wantlist`'s too, can be filled in from a link (since 0.64.0; A new task's form filled in from a link, below). `/new/research`, `/new/scout` and `/new/news` are linked from My tasks only while the model runner is set up (a news watch's kinds go one per line, and an emptied "What counts", "What never counts" or "How to tell it apart" clears it); without it the page says the type is not available instead of showing a form. A scout's interests go in a text box, separated by commas or one per line; its edit form shows the list one per line, and an emptied "Who it is for" or "Notes" clears it. |
 | `/tasks/<id>/edit` | The owner's edit form (GET) and saving it (POST). |
-| `/tasks/<id>/pause`, `/resume`, `/delete` | POST only. Delete answers a confirmation first; only a second post carrying `confirm=yes` deletes. |
+| `/tasks/<id>/pause`, `/resume`, `/finish`, `/delete` | POST only. Done (`/finish`) and Delete answer a confirmation first; only a second post carrying `confirm=yes` ends or deletes the task. |
 | `/resume-dms` | POST only: Resume DMs, the button on the banner every page shows a person whose DMs are paused (Pause after failed DMs, above). It resumes them as their next command would, and My tasks then says how many tasks are back on; pressed when they are not paused, it changes nothing. |
 | `/gifts` | Gifts (0.49.0, Rackbops/docket#94, #384): your own gift ledger only. For one occasion (the first open one unless chosen), how many people are at each stage -- needs planning, planned, purchased or awaiting, ready, given, skipped -- by docket's coverage rules, each person's row with their groups, the budget, and the occasion's gifts; then planned and spent money per currency over every occasion. Filters by occasion, person or household (a household member finds the household's row), group and stage, all in the address. Nothing here posts to Discord; another person's ids show nothing. |
 | `/gifts/new/person`, `/group`, `/occasion`, `/gift`, `/purchase` | Add a person or household, a group (its members, or from 0.54.0 labels instead: then it is everyone carrying all of them, now and later, docket#98, and the overview's group filter and the occasion form show it with its labels), an occasion (with a Preview button showing who its groups and hand-picked people cover before saving; saving makes one roster row per person, however many groups hold them; from 0.58.0 an optional shop-by day and a "Send me a digest" checkbox, docket#103), a gift (an idea, or for chosen people on an occasion, shared or one each; from 0.54.0 a gift that repeats one for the same person -- the same gift or link already planned for them on another live occasion, or given or bought for them before -- is shown again with the warning and a "Give it anyway" that saves it with `repeatOf` naming the earlier gifts, docket#100), or a purchase of a gift not yet bought (ordered as many as it needs, arrived or not). Amounts are typed in the currency's own units (`12.50` USD, `1250` JPY). GET for the form, POST to save; a refusal shows the form again with what was wrong. Every other change -- returns, handoff, archiving -- goes through the task API's gift routes. |
@@ -343,13 +343,17 @@ re-times the run a paused task holds -- same period date or local day, new zone 
 run -- so it is neither lost nor sent at the old time. Resume on a task paused
 for failed DMs is `/task resume`. Delete archives the task: it leaves every list, its queued runs
 are dropped and nothing more is sent, but its history is kept (an admin can see every task) and
-its page stays for the owner. Every editor post passes the session, CSRF and `Origin` checks; the
+its page stays for the owner. Done (0.68.0) ends an active or paused task as finished, as docket
+ends a complete one: status `done`, a `completed` event, its queued runs dropped and the sends it
+still owed ended unsent (a run already under way still finishes and may send once); it leaves
+every list, its page keeps its history, and it needs no fired run, unlike `/task done` and a DM's
+Done button, which answer the latest run and do nothing on a paused task. Every editor post passes the session, CSRF and `Origin` checks; the
 task is loaded by the id in the path and must be the viewer's own, checked again in the write
 queue, and anyone else's -- even one an admin can see -- answers the same 404 as an unknown id. A
 refused form comes back with what was typed and why. A research request made on the web is
 `/research`'s exactly -- the question, the optional context, deadline and start in `/research`'s
 words, where its pages come from (the web, or your browser), which social platforms count and from when (0.43.0), the cap of 5 waiting, the daily budget -- and, as in Discord, it is never edited: its page
-has Pause, Resume and Delete but no Edit. Making one only queues its run; nothing reaches city-hall
+has Pause, Resume, Done and Delete but no Edit. Making one only queues its run; nothing reaches city-hall
 until the execute tick. Form bodies are capped at 40 KiB, read no
 further than that.
 

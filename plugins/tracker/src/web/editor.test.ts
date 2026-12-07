@@ -547,10 +547,64 @@ describe("pause, resume, delete", () => {
     expect(page).toContain("reminder, deleted");
     expect(page).not.toContain("/tasks/t1/edit");
     expect((await call(w.plugin, "GET", "/tasks/t1/edit", { jar: w.larry })).status).toBe(404);
-    for (const act of ["edit", "pause", "resume", "delete"]) {
+    for (const act of ["edit", "pause", "resume", "finish", "delete"]) {
       expect((await post(w.plugin, w.larry, w.csrf, `/tasks/t1/${act}`, { confirm: "yes", text: "x", repeat: "none" })).status).toBe(404);
     }
     expect(await slash(w.plugin, "task", LARRY, { sub: "resume", strings: { task: "t1" } })).toBe(NO_SUCH_TASK);
+  });
+
+  it("Done asks first, then ends the task as finished: off the lists, nothing more sent, the history kept", async () => {
+    const w = await setup();
+    await slash(w.plugin, "remind", LARRY, { strings: { text: "<i>bins</i>", repeat: "day" } });
+    const before = await (await call(w.plugin, "GET", "/tasks/t1", { jar: w.larry })).text();
+    expect(before).toContain('action="/tracker/tasks/t1/finish"');
+    const ask = await post(w.plugin, w.larry, w.csrf, "/tasks/t1/finish");
+    expect(ask.status).toBe(200);
+    const confirm = await ask.text();
+    expect(confirm).toContain("Mark &lt;i&gt;bins&lt;/i&gt; done?");
+    expect(confirm).toContain('name="confirm" value="yes"');
+    expect(hidden(confirm, "csrf")).toBe(w.csrf);
+    expect(tasks(w.dbPath)[0]?.status).toBe("active");
+    expect((await call(w.plugin, "GET", "/tasks/t1/finish?confirm=yes", { jar: w.larry })).status).toBe(405);
+
+    const res = await post(w.plugin, w.larry, w.csrf, "/tasks/t1/finish", { confirm: "yes" });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/tracker/tasks/t1?done=finished");
+    expect(tasks(w.dbPath)[0]?.status).toBe("done");
+    expect(queued(w.dbPath, "t1")).toEqual([]);
+    expect(events(w.dbPath, "t1")).toEqual(["created", "completed: marked done by the owner"]);
+    const page = await (await call(w.plugin, "GET", "/tasks/t1?done=finished", { jar: w.larry })).text();
+    expect(page).toContain("Marked done: it has left your lists. Its history is kept.");
+    expect(page).toContain("reminder, done");
+    // Only Delete is left on it.
+    expect(page).not.toContain('action="/tracker/tasks/t1/finish"');
+    expect(page).not.toContain('action="/tracker/tasks/t1/pause"');
+    expect(page).toContain('action="/tracker/tasks/t1/delete"');
+    expect(await slash(w.plugin, "tasks", LARRY)).toBe("You have no active tasks.");
+    w.clock.advance(2 * 24 * 60 * 60 * 1000);
+    await notifyTick(w.plugin);
+    expect(w.sent).toHaveLength(0);
+
+    const again = await post(w.plugin, w.larry, w.csrf, "/tasks/t1/finish", { confirm: "yes" });
+    expect(again.status).toBe(400);
+    expect(await again.text()).toContain("That task is done already.");
+    expect(events(w.dbPath, "t1")).toEqual(["created", "completed: marked done by the owner"]);
+  });
+
+  it("Done ends a paused task too, and it stays done when the owner resumes nothing", async () => {
+    const w = await setup();
+    await slash(w.plugin, "remind", LARRY, { strings: { text: "tea", repeat: "day" } });
+    await post(w.plugin, w.larry, w.csrf, "/tasks/t1/pause");
+    const page = await (await call(w.plugin, "GET", "/tasks/t1", { jar: w.larry })).text();
+    expect(page).toContain('action="/tracker/tasks/t1/resume"');
+    expect(page).toContain('action="/tracker/tasks/t1/finish"');
+    expect((await post(w.plugin, w.larry, w.csrf, "/tasks/t1/finish", { confirm: "yes" })).status).toBe(303);
+    expect(tasks(w.dbPath)[0]?.status).toBe("done");
+    expect(queued(w.dbPath, "t1")).toEqual([]);
+    expect(events(w.dbPath, "t1")).toEqual(["created", "paused: paused by the owner", "completed: marked done by the owner"]);
+    expect((await post(w.plugin, w.larry, w.csrf, "/tasks/t1/resume")).status).toBe(400);
+    expect(await slash(w.plugin, "task", LARRY, { sub: "resume", strings: { task: "t1" } })).toBe("That task is done, not paused.");
+    expect(tasks(w.dbPath)[0]?.status).toBe("done");
   });
 
   it("a finished task cannot be edited, only deleted", async () => {
@@ -582,7 +636,7 @@ describe("only the owner", () => {
       const edit = await call(w.plugin, "GET", "/tasks/t1/edit", { jar });
       expect(edit.status).toBe(404);
       expect(await edit.text()).toBe(unknown);
-      for (const act of ["edit", "pause", "resume", "delete"]) {
+      for (const act of ["edit", "pause", "resume", "finish", "delete"]) {
         const res = await post(w.plugin, jar, csrf, `/tasks/t1/${act}`, { confirm: "yes", text: "mine now", when: "", repeat: "day" });
         expect(res.status).toBe(404);
         expect(await res.text()).not.toContain("Larry");
@@ -1143,6 +1197,40 @@ describe("a send held for a paused person (#168)", () => {
     await notifyTick(w.plugin);
     expect(w.sent.map((s) => [s.userId, (s.message as { content: string }).content])).toEqual([[LARRY, "made on the web"]]);
     expect(holds(w.dbPath, "t4")).toEqual({ pauses: [], deliveries: [{ user: "u2", status: "sent" }] });
+  });
+});
+
+describe("Done on a task paused for failed DMs", () => {
+  it("ends it, and the DM it was holding is never sent, even once the person resumes", async () => {
+    const w = await setup();
+    for (const text of ["a", "b", "c"]) await slash(w.plugin, "remind", LARRY, { strings: { text, when: "in 5 minutes" } });
+    w.delivery.refuse = true;
+    w.clock.advance(10 * 60 * 1000);
+    await notifyTick(w.plugin);
+    w.delivery.refuse = false;
+    await post(w.plugin, w.larry, w.csrf, "/new/reminder", { text: "made on the web", when: "in 5 minutes", repeat: "none" });
+    for (let i = 0; i < 72; i++) {
+      w.clock.advance(5 * 60 * 1000);
+      await notifyTick(w.plugin);
+    }
+    expect(tasks(w.dbPath)[3]?.status).toBe("paused");
+    expect(holds(w.dbPath, "t4").deliveries).toEqual([{ user: "u2", status: "deferred" }]);
+
+    expect((await post(w.plugin, w.larry, w.csrf, "/tasks/t4/finish", { confirm: "yes" })).status).toBe(303);
+    expect(tasks(w.dbPath)[3]?.status).toBe("done");
+    const dropped = holds(w.dbPath, "t4").deliveries;
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]?.status).not.toBe("deferred");
+
+    // He uses a command: resumed, and nothing about t4 goes out.
+    expect(await slash(w.plugin, "tasks", LARRY)).toContain("I could not DM you 3 times in a row");
+    expect(tasks(w.dbPath)[3]?.status).toBe("done");
+    for (let i = 0; i < 3; i++) {
+      w.clock.advance(5 * 60 * 1000);
+      await notifyTick(w.plugin);
+    }
+    expect(w.sent.map((s) => (s.message as { content: string }).content)).not.toContain("made on the web");
+    expect(holds(w.dbPath, "t4").deliveries).toEqual(dropped);
   });
 });
 

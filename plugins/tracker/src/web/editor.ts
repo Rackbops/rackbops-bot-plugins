@@ -6,14 +6,14 @@ import { editPrice, editReminder, editRenewal } from "../edit.js";
 import { createNews, editNews, NEWS_OFF } from "../news.js";
 import { createScout, editScout, SCOUT_OFF } from "../scout.js";
 import { loadHistory } from "../history.js";
-import { deleteTask, type Done, ownLiveTask, pauseTask, resumeTask } from "../manage.js";
+import { deleteTask, type Done, finishTask, ownLiveTask, pauseTask, resumeTask } from "../manage.js";
 import { createReminder } from "../reminders.js";
 import { runNow } from "../run-now.js";
 import { finishPrice, previewPrice, startPrice } from "../price.js";
 import { createResearch, RESEARCH_OFF } from "../research.js";
 import { createRenewal } from "../tracked.js";
 import { editWant, finishWant, previewWant, startWant, type WatchConfig, watchPlaces, watchSite } from "../want.js";
-import { EDITOR_TYPES, type EditorType, confirmDeletePage, editTaskPage, type NewType, newTaskPage, notice, ownerControls, taskHref, type Values } from "./editor-pages.js";
+import { EDITOR_TYPES, type EditorType, confirmDeletePage, confirmFinishPage, editTaskPage, type NewType, newTaskPage, notice, ownerControls, taskHref, type Values } from "./editor-pages.js";
 import { editValues, newsEdit, newsInput, priceEdit, priceInput, reminderEdit, reminderInput, renewalEdit, renewalInput, prefilled, researchInput, scoutEdit, scoutInput, typed, wantEdit, wantInput } from "./form-input.js";
 import { htmlResponse, redirect } from "./html.js";
 import { taskVersion, VERSION_MISMATCH } from "./task-version.js";
@@ -193,17 +193,16 @@ export function saveEdit(w: Writer, task: Task, form: URLSearchParams): Promise<
   return asUser(w, (u) => editPrice(w.d, u, task.id, priceEdit(form)));
 }
 
-export type TaskAction = "pause" | "resume" | "delete";
+export type TaskAction = "pause" | "resume" | "finish" | "delete";
 
 /** A run now (run-now.ts, #369), in the surface's one queue as the owner's other acts are. */
 export function runOn(w: Writer, taskId: string): Promise<Done | { ok: false; error: string }> {
   return asUser(w, (u) => runNow(w.d, u, taskId));
 }
 
-/** Pause, resume or delete the writer's task: manage.ts's rules, in the queue. */
-
+/** Pause, resume, finish or delete the writer's task: manage.ts's rules, in the queue. */
 export function actOn(w: Writer, taskId: string, action: TaskAction): Promise<Done | { ok: false; error: string }> {
-  const act = action === "pause" ? pauseTask : action === "resume" ? resumeTask : deleteTask;
+  const act = action === "pause" ? pauseTask : action === "resume" ? resumeTask : action === "finish" ? finishTask : deleteTask;
   return asUser(w, (u) => act(w.d, u, taskId));
 }
 
@@ -291,15 +290,17 @@ export async function editPost(e: Editor, id: string, form: URLSearchParams): Pr
   return htmlResponse(editPage(e, task, typed(task.type as EditorType, "edit", form), saved.error), 400);
 }
 
-// --- pause, resume, delete ------------------------------------------------------------------------
+// --- pause, resume, done, delete ------------------------------------------------------------------------
 
 export async function actionPost(e: Editor, id: string, action: TaskAction, form: URLSearchParams): Promise<Response> {
   const task = await ownLiveTask(e.d, e.v.user, id);
   if (!task) return htmlResponse(notFoundPage(e.v.base, e.v), 404);
   // Deleting takes two posts: the first only asks.
   if (action === "delete" && form.get("confirm") !== "yes") return htmlResponse(confirmDeletePage(e.v, task));
+  // So is Done: there is no undoing it.
+  if (action === "finish" && form.get("confirm") !== "yes") return htmlResponse(confirmFinishPage(e.v, task));
   const done = await actOn(writer(e), task.id, action);
   if (!done.ok) return done.error === NO_SUCH_TASK ? htmlResponse(notFoundPage(e.v.base, e.v), 404) : taskPage(e, task.id, null, done.error);
   if (action === "delete") return redirect(`${e.v.base}/?done=deleted`);
-  return redirect(`${taskHref(e.v, task.id)}?done=${action === "pause" ? "paused" : "resumed"}`);
+  return redirect(`${taskHref(e.v, task.id)}?done=${action === "pause" ? "paused" : action === "finish" ? "finished" : "resumed"}`);
 }

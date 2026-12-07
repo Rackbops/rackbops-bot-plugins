@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.68.0] - 2026-12-07
+
+### Added
+
+- A Done button on your task's web page (Rod, 2026-12-07: "why is there no done button here that archives the watch?"). Until now a task could only be marked done by answering one of its DMs (`/task done` or the DM's Done button), which needs a run that has already reached you and does nothing while the task is paused, so a paused watch could only be deleted. Done asks once, then ends the task as finished, the way docket ends one that is complete: it leaves your lists, its queued runs are dropped, and a DM about it that has not gone out yet is not sent. A run already under way still finishes and may send what it found once. Its history and findings stay on its page, with Delete still offered. It works on active and paused tasks of every type.
+
+### Schema
+
+- No change. Still at 13.
+
 ## [0.66.0] - 2026-12-04
 
 ### Changed

@@ -8,7 +8,7 @@ import { GIFT_FORMS, type GiftForm } from "./gifts-web.js";
  */
 
 const TASK_PATH = /^\/tasks\/([^/]+)$/;
-const TASK_ACTION = /^\/tasks\/([^/]+)\/(edit|pause|resume|delete)$/;
+const TASK_ACTION = /^\/tasks\/([^/]+)\/(edit|pause|resume|finish|delete)$/;
 const NEW_PATH = /^\/new\/([a-z]+)$/;
 const PERSON_PATH = /^\/admin\/people\/([^/]+)$/;
 const PERSON_ACTION = /^\/admin\/people\/([^/]+)\/(grant|revoke|resume-delivery|forget)$/;
