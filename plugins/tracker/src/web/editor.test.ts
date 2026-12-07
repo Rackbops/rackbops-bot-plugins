@@ -591,7 +591,7 @@ describe("pause, resume, delete", () => {
     expect(events(w.dbPath, "t1")).toEqual(["created", "completed: marked done by the owner"]);
   });
 
-  it("Done ends a paused task too, and it stays done when the owner resumes nothing", async () => {
+  it("Done ends a paused task too, and a resume afterwards is refused: it stays done", async () => {
     const w = await setup();
     await slash(w.plugin, "remind", LARRY, { strings: { text: "tea", repeat: "day" } });
     await post(w.plugin, w.larry, w.csrf, "/tasks/t1/pause");

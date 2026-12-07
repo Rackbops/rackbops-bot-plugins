@@ -401,7 +401,7 @@ export function confirmFinishPage(v: Viewer, task: Task): string {
     `Mark ${task.title} done`,
     html`<section class="rb-card">
 <h1>Mark ${task.title} done?</h1>
-<p>It stops for good and leaves your lists. A DM about it that has not gone out yet is not sent; a run already under way still finishes, and may send what it found once. Its history and what it found stay on its page. There is no undoing this: to start again, make a new one.</p>
+<p>It stops for good and leaves your lists. A DM about it that has not gone out yet is not sent, and a check already waiting on the model is dropped. Its history and what it found stay on its page. There is no undoing this: to start again, make a new one.</p>
 <form method="post" action="${taskHref(v, task.id, "finish")}" class="tr-row">
 <input type="hidden" name="csrf" value="${v.csrf}">
 <input type="hidden" name="confirm" value="yes">

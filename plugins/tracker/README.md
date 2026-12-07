@@ -345,9 +345,10 @@ for failed DMs is `/task resume`. Delete archives the task: it leaves every list
 are dropped and nothing more is sent, but its history is kept (an admin can see every task) and
 its page stays for the owner. Done (0.68.0) ends an active or paused task as finished, as docket
 ends a complete one: status `done`, a `completed` event, its queued runs dropped and the sends it
-still owed ended unsent (a run already under way still finishes and may send once); it leaves
-every list, its page keeps its history, and it needs no fired run, unlike `/task done` and a DM's
-Done button, which answer the latest run and do nothing on a paused task. Every editor post passes the session, CSRF and `Origin` checks; the
+still owed ended unsent (a Job already out is collected but its outcome dropped; a fired run put back
+after an error may still send once); it leaves every list, its page keeps its history, and it needs
+no fired run, unlike `/task done` (the latest fired run) and a DM's Done button (that DM's run),
+which are refused on a paused task and end the task only where its type says so. Every editor post passes the session, CSRF and `Origin` checks; the
 task is loaded by the id in the path and must be the viewer's own, checked again in the write
 queue, and anyone else's -- even one an admin can see -- answers the same 404 as an unknown id. A
 refused form comes back with what was typed and why. A research request made on the web is
