@@ -27,10 +27,10 @@
     },
     "plugins/tracker": {
       "name": "@rackbops/plugin-tracker",
-      "version": "0.66.0",
+      "version": "0.67.0",
       "devDependencies": {
-        "@rackbops/docket-core": "^0.34.0",
-        "@rackbops/docket-types": "^0.34.0",
+        "@rackbops/docket-core": "^0.35.0",
+        "@rackbops/docket-types": "^0.35.0",
         "@rackbops/styles": "^0.2.42",
       },
       "peerDependencies": {
@@ -87,9 +87,9 @@
 
     "@discordjs/ws": ["@discordjs/ws@1.2.3", "", { "dependencies": { "@discordjs/collection": "^2.1.0", "@discordjs/rest": "^2.5.1", "@discordjs/util": "^1.1.0", "@sapphire/async-queue": "^1.5.2", "@types/ws": "^8.5.10", "@vladfrangu/async_event_emitter": "^2.2.4", "discord-api-types": "^0.38.1", "tslib": "^2.6.2", "ws": "^8.17.0" } }, "sha512-wPlQDxEmlDg5IxhJPuxXr3Vy9AjYq5xCvFWGJyD7w7Np8ZGu+Mc+97LCoEc/+AYCo2IDpKioiH0/c/mj5ZR9Uw=="],
 
-    "@rackbops/docket-core": ["@rackbops/docket-core@0.34.0", "", {}, "sha512-qoTMZ8u/RkG6ikvnva6mTqtYa1c3N4niA8y3tAneksJP3wiFGT5DbPCrGdRUkXlifGEc6DKAnb4uuhUFFUEYhg=="],
+    "@rackbops/docket-core": ["@rackbops/docket-core@0.35.0", "", {}, "sha512-HUae9pfJR1bFVK0g0tIGitAm8a2j0CaJ026ieGU+QKEEug2ZHYZmPNRcdpqimTQbQk2MHj4nOUt+B8WRGWyM9w=="],
 
-    "@rackbops/docket-types": ["@rackbops/docket-types@0.34.0", "", { "dependencies": { "@rackbops/docket-core": "^0.34.0" } }, "sha512-hHryHx45Zw8fWcMIkkDNzXdm7YHxwYlQSYTd63Rc03OGRnr34QcWVGmgTssChU9JLFi/lXdQVx9aM35KXQUzCw=="],
+    "@rackbops/docket-types": ["@rackbops/docket-types@0.35.0", "", { "dependencies": { "@rackbops/docket-core": "^0.35.0" } }, "sha512-cgj9gRc9ZoJTgeQ/l7MyNysTdoPXQXAD/uN5CD0QMvikegEk8oqlB3P+BWXydDrUztv00omSjBm8e8o4h5poDQ=="],
 
     "@rackbops/plugin-mcp": ["@rackbops/plugin-mcp@workspace:plugins/mcp"],
 
