@@ -303,5 +303,8 @@ describe("a judged eBay watch (tracker 0.42.0: city-hall forgets its Job, Rackbo
     const dm = dmsTo(w.sent, LARRY).filter((c) => c.startsWith("Dunwich"));
     expect(dm).toHaveLength(1);
     expect(dm[0]).toContain("unchecked");
+    // It says why (docket#110), not "the check failed".
+    expect(dm[0]).toContain("the queue cannot forget eBay jobs yet");
+    expect(dm[0]).not.toContain("the check failed");
   });
 });
