@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import {
   type Executor,
+  ExecutorRefusedError,
   ExecutorUnavailableError,
   type FailureKind,
   JobPendingError,
@@ -287,6 +288,15 @@ export class JobRecords {
 const FAILURE_KINDS: ReadonlySet<string> = new Set<FailureKind>(["auth_failed", "usage_limit", "turn_cap", "budget_cap", "schema_miss", "timeout", "error"]);
 
 const MAX_DETAIL = 500;
+
+/**
+ * The refusal a Job that must be forgotten gets from a city-hall that does not forget: docket
+ * fails the run uncharged and the judged eBay watch's DM says "the queue cannot forget eBay jobs
+ * yet" rather than "the check failed" (Rackbops/docket#110, docket 0.34.0).
+ */
+function noForgetRefusal(): ExecutorRefusedError {
+  return new ExecutorRefusedError("no_forget", "city-hall does not forget Jobs");
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -606,10 +616,11 @@ export function createCityHallExecutor(o: CityHallExecutorOptions): Executor {
       if (spec !== null) {
         const forget = o.forgetSeconds?.(occurrenceId);
         // Once city-hall has shown it does not forget, no Job that must be forgotten is sent again
-        // until the bot restarts. The run fails uncharged (a plain error: docket's retry, then the
-        // judge sends the listings unchecked, as a plain eBay watch does); never held, since a held
-        // run would stay first in the execute lane and stop every other model run behind it.
-        if (forget !== undefined && noForget) throw new Error("city-hall does not forget Jobs");
+        // until the bot restarts. The run fails uncharged (docket's retry, then the judge sends the
+        // listings unchecked, as a plain eBay watch does), and its `no_forget` refusal lets the DM
+        // say why (Rackbops/docket#110); never held, since a held run would stay first in the
+        // execute lane and stop every other model run behind it.
+        if (forget !== undefined && noForget) throw noForgetRefusal();
         const { job, status } = await call("POST", "/api/execute/jobs", "POST /api/execute/jobs", jobKey, {
           key: jobKeyFor(o.databaseId, jobKey),
           capability: o.config.capability,
@@ -624,7 +635,7 @@ export function createCityHallExecutor(o: CityHallExecutorOptions): Executor {
           const text = `city-hall does not forget Jobs (it sent no forgottenAt): job ${job.id} for ${jobKey} carries eBay listings it will keep, so remove it from city-hall's database by hand before a runner takes it; until Rackbops/city-hall#6 is deployed and the bot restarted, judged eBay watches send their listings unchecked`;
           o.log.error(`execute: ${text}`);
           await tellAdmins(`city-hall:no-forget:${job.id}`, text);
-          throw new Error("city-hall does not forget Jobs");
+          throw noForgetRefusal();
         }
         // A key city-hall already knew: it must be this Job, the same prompt, or it is someone else's.
         if (status === 200 && job.prompt !== spec.prompt) {
