@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.71.0] - 2026-12-22
+
+### Added
+
+- A Stop button on every repeating task's DM and on both digests (Rackbops/rackbops-bot-plugins#420; Rod, 2026-12-22: "all DMs should have a stop button"). On a repeating task of any type -- scout, news, price, want-list, reminder, renewal -- the owner's copy carries it beside Reply, also when the run failed. It pauses the task exactly as Pause on the web does and answers, to the presser only, that `/task resume` starts it again; it never ends or deletes anything, and the DM and its other buttons stay. A one-off reminder or a research request has none, and a recipient's copy keeps its opt-out instead. Someone who has left the server can still press it. Pressed on a task on hold for failed DMs, it makes the hold the owner's own pause, so the task does not go on by itself when that person can be DMed again.
+- The daily digest and the gift digest carry Stop too. The daily digest's stops that person's daily digest; the gift digest's stops that occasion's. Reminders and renewals still arrive.
+- `/settings digest on:True` starts every digest you stopped again, and `on:False` stops the daily one. Setting an occasion's `digest` to `true` through the task API also lifts that occasion's stop.
+
+### Changed
+
+- Done, Snooze and a renewal's buttons, pressed on a paused task, now tell its owner how to resume it rather than only that it is paused.
+- After Done, Snooze or a decision edits a repeating task's DM, Stop stays beside Reply.
+
+### Schema
+
+- No change. Still at 13. Stopped digests are kept in a side table, `digest_stops`, made on open; an older version ignores it, so rolling back is safe (and sends the digests again). Forget-me erases it.
+
 ## [0.70.0] - 2026-12-09
 
 ### Fixed

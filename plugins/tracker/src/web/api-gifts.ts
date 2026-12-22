@@ -23,6 +23,7 @@ import {
   purchaseShares,
   type User,
 } from "@rackbops/docket-core";
+import type { DigestStops } from "../digest-stops.js";
 import type { TrackerDeps } from "../actions.js";
 import { NO_LONGER_LISTED } from "../actions.js";
 import type { ApiAnswer } from "./api-tasks.js";
@@ -458,8 +459,15 @@ export async function sync(gifts: GiftLedger, meta: GiftWriteMeta, id: string, b
   return { status: 200, body: { occasion: occasion && shown("occasion", occasion), roster: roster.map((x) => shown("occasionRecipient", x)) } };
 }
 
+/** One record's edit. An occasion's `digest: true` asks for its digest again, so a Stop pressed on it (digest-stops.ts, #420) is lifted. */
+async function editOne(gifts: GiftLedger, stops: DigestStops, meta: GiftWriteMeta, collection: GiftCollection, id: string, body: Record<string, unknown>): Promise<ApiAnswer> {
+  const answer = await writeOne(gifts, meta, collection, id, body);
+  if (collection === "occasions" && answer.status === 200 && body.digest === true) stops.lift(meta.ownerId, id);
+  return answer;
+}
+
 /** `POST /gifts/batch`: each row its own write, in order, each with its own outcome. */
-async function batch(gifts: GiftLedger, meta: GiftWriteMeta, body: Record<string, unknown>, warn: (text: string) => void): Promise<ApiAnswer> {
+async function batch(gifts: GiftLedger, stops: DigestStops, meta: GiftWriteMeta, body: Record<string, unknown>, warn: (text: string) => void): Promise<ApiAnswer> {
   const { writes, ...rest } = body;
   if (Object.keys(rest).length > 0) return invalid(`Unknown field(s): ${Object.keys(rest).join(", ")}. Send writes.`);
   if (!Array.isArray(writes) || writes.length === 0 || writes.length > MAX_GIFT_BATCH) return invalid(`\`writes\` is a list of 1 to ${MAX_GIFT_BATCH} writes.`);
@@ -467,7 +475,7 @@ async function batch(gifts: GiftLedger, meta: GiftWriteMeta, body: Record<string
   for (const [index, row] of writes.entries()) {
     let answer: ApiAnswer;
     try {
-      answer = await batchRow(gifts, meta, row);
+      answer = await batchRow(gifts, stops, meta, row);
     } catch (err) {
       warn(`api: gift batch row ${index} for ${meta.ownerId} failed: ${err instanceof Error ? err.message : String(err)}`);
       // Not a ledger refusal (those are answers already): this row's outcome is unknown, and the rows after it still run.
@@ -478,7 +486,7 @@ async function batch(gifts: GiftLedger, meta: GiftWriteMeta, body: Record<string
   return { status: 200, body: { results } };
 }
 
-async function batchRow(gifts: GiftLedger, meta: GiftWriteMeta, row: unknown): Promise<ApiAnswer> {
+async function batchRow(gifts: GiftLedger, stops: DigestStops, meta: GiftWriteMeta, row: unknown): Promise<ApiAnswer> {
   if (typeof row !== "object" || row === null || Array.isArray(row)) return invalid("A write is an object.");
   const { op, collection, id, expectedRevision, fields, ...rest } = row as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return invalid(`Unknown field(s): ${Object.keys(rest).join(", ")}.`);
@@ -490,7 +498,7 @@ async function batchRow(gifts: GiftLedger, meta: GiftWriteMeta, row: unknown): P
   }
   if (op === "update") {
     if (typeof id !== "string") return invalid("An update names the record's `id`.");
-    return writeOne(gifts, meta, collection, id, { ...(fields as Record<string, unknown>), expectedRevision });
+    return editOne(gifts, stops, meta, collection, id, { ...(fields as Record<string, unknown>), expectedRevision });
   }
   return invalid("`op` is create or update.");
 }
@@ -508,7 +516,7 @@ export function giftWrite(w: Writer, user: User, r: GiftRoute, body: Record<stri
       case "collection":
         return writeOne(gifts, meta, r.collection, null, body);
       case "record":
-        return writeOne(gifts, meta, r.collection, r.id, body);
+        return editOne(gifts, w.d.digestStops, meta, r.collection, r.id, body);
       case "members":
         return members(gifts, meta, r.id, body);
       case "sync":
@@ -516,7 +524,7 @@ export function giftWrite(w: Writer, user: User, r: GiftRoute, body: Record<stri
       case "rollover":
         return rollover(gifts, meta, r.id, body);
       case "batch":
-        return batch(gifts, meta, body, (text) => w.d.log.warn(text));
+        return batch(gifts, w.d.digestStops, meta, body, (text) => w.d.log.warn(text));
       case "finding-ideas":
         return findingIdea(w.d, user, body);
       case "watches":

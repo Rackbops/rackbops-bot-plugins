@@ -79,7 +79,7 @@ describe("accept and decline on a task that has ended", () => {
 
   it("a decline on a paused task still goes through", async () => {
     const s = await setup("paused");
-    expect(await press(s.d, s.friend, `x.t.${s.task.id}`)).toEqual({ ok: true, status: "Declined. You will not get this task's results.", keepReplyFor: null });
+    expect(await press(s.d, s.friend, `x.t.${s.task.id}`)).toEqual({ ok: true, status: "Declined. You will not get this task's results.", keepReplyFor: null, keepStopFor: null });
     expect((await recorded(s)).recipients).toEqual(["declined"]);
   });
 
@@ -87,7 +87,7 @@ describe("accept and decline on a task that has ended", () => {
     for (const status of ["done", "archived"] as const) {
       const s = await setup(status, "accepted");
       const result = await press(s.d, s.friend, `q.t.${s.task.id}`);
-      expect(result).toEqual({ ok: true, status: "You will not get this task's messages any more.", keepReplyFor: null });
+      expect(result).toEqual({ ok: true, status: "You will not get this task's messages any more.", keepReplyFor: null, keepStopFor: null });
       expect((await recorded(s)).recipients).toEqual(["opted_out"]);
     }
   });

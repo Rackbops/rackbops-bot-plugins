@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { ensureGiftTables } from "./gift-store.js";
+import { ensureDigestStops } from "./digest-stops.js";
 import { ensureShopTables } from "./shop-checks.js";
 
 /**
@@ -500,6 +501,8 @@ export function openDatabase(path: string): Database {
     ensureGiftTables(db);
     // So do the shop list's (shop-checks.ts), for the same reason.
     ensureShopTables(db);
+    // And the digests people stopped (digest-stops.ts).
+    ensureDigestStops(db);
     return db;
   } catch (err) {
     db.close();

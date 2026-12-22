@@ -28,6 +28,7 @@ import { ResearchSources } from "./research-sources.js";
 import { TaskLocks } from "./locks.js";
 import { createDmNotifier } from "./notifier.js";
 import { type NotifyTickKind, runNotifyTick } from "./notify-lane.js";
+import { DigestStops } from "./digest-stops.js";
 import { runDigests } from "./digest.js";
 import { runGiftDigests } from "./gift-digest.js";
 import { parseAdminIds, seedAdmins } from "./people.js";
@@ -328,7 +329,7 @@ export function createPlugin(host: HostApi, options: TrackerOptions = {}): Plugi
     }
     // The daily digest (plan 5.5, digest.ts), after the runs due now: a reminder never waits on it.
     if (kind === "notify" && options.digest !== false && deps && store) {
-      const r = await runDigests({ store, notifier: deps.notifier, log: host.log, ...(delivery ? { health: delivery } : {}) }, clock.now(), signal);
+      const r = await runDigests({ store, notifier: deps.notifier, log: host.log, stops: deps.digestStops, ...(delivery ? { health: delivery } : {}) }, clock.now(), signal);
       if (r.failed > 0) host.log.warn(`digest: ${r.sent} sent, ${r.failed} failed`);
     }
     // The opt-in gift digests (docket#103, gift-digest.ts), after it; a failure is logged, never in the way of the tick.
@@ -336,7 +337,7 @@ export function createPlugin(host: HostApi, options: TrackerOptions = {}): Plugi
       const live = deps;
       try {
         const g = await runGiftDigests(
-          { db, store: live.store, gifts: live.gifts, notifier: live.notifier, log: host.log, isRegistered: (id) => live.admissions.isRegistered(id), ...(delivery ? { health: delivery } : {}) },
+          { db, store: live.store, gifts: live.gifts, notifier: live.notifier, log: host.log, stops: live.digestStops, isRegistered: (id) => live.admissions.isRegistered(id), ...(delivery ? { health: delivery } : {}) },
           clock.now(),
           signal,
         );
@@ -604,6 +605,7 @@ export function createPlugin(host: HostApi, options: TrackerOptions = {}): Plugi
           roster: new Roster(opened),
           gifts: new GiftLedger(new SqliteGiftStore(opened)),
           ceilings,
+          digestStops: new DigestStops(opened),
           budgetUnlimited,
           configuredAdmins: new Set(adminIds),
           lanes,

@@ -13,6 +13,7 @@ import type { Membership } from "./access.js";
 import { answeredText, clip, NO_SUCH_TASK, oneLine, replyLanes, type TrackerDeps } from "./actions.js";
 import { MAX_REPLY_TEXT } from "./buttons.js";
 import { TASK_BUSY } from "./locks.js";
+import { stoppable } from "./stop.js";
 import { HOST_CANNOT_MESSAGE, isUnreachable } from "./notifier.js";
 
 /**
@@ -112,7 +113,7 @@ export async function finishShare(d: TrackerDeps, p: PendingShare, err: unknown)
 }
 
 export type PressResult =
-  | { ok: true; status: string; /** Keep the Reply button on the message for this run. */ keepReplyFor: string | null }
+  | { ok: true; status: string; /** Keep the Reply button on the message for this run. */ keepReplyFor: string | null; /** Keep Stop too: the task still repeats. */ keepStopFor: string | null }
   | { ok: false; error: string };
 
 const CONSENT_TEXT: Record<string, string> = {
@@ -161,23 +162,39 @@ async function pressLocked(d: TrackerDeps, user: User, ref: string): Promise<Pre
   const refused = await consentRefusal(d, ref);
   if (refused) return { ok: false, error: refused };
   const verdict = await replyForRef(d.store, ref, user.id);
-  if (!verdict.ok) return { ok: false, error: verdict.error };
+  if (!verdict.ok) return { ok: false, error: await whyNot(d, ref, user, verdict.error) };
   const { input } = verdict;
   try {
     const outcome = await replyLanes(d).reply(input);
     const consent = CONSENT_TEXT[input.kind];
-    if (consent) return { ok: true, status: consent, keepReplyFor: null };
+    if (consent) return { ok: true, status: consent, keepReplyFor: null, keepStopFor: null };
     const status =
       input.kind === "decision"
         ? `Recorded: ${String((input.payload as { choice?: unknown } | null)?.choice ?? "")}.`
         : answeredText(input.kind, outcome?.snoozeUntil ?? null, user, d.clock.now());
-    return { ok: true, status, keepReplyFor: input.occurrenceId };
+    const task = await d.store.getTask(input.taskId);
+    return { ok: true, status, keepReplyFor: input.occurrenceId, keepStopFor: task && stoppable(task) ? task.id : null };
   } catch (err) {
     if (err instanceof ReplyRefusedError) return { ok: false, error: err.message };
     // docket's consent messages carry internal ids; the person gets a fixed line.
     if (err instanceof ConsentError) return { ok: false, error: "That is not yours to answer." };
     throw err;
   }
+}
+
+/**
+ * docket's refusal of a press, or, for the owner of a task paused since (by Stop, say), one that also
+ * says how to go on: docket's "That task is paused." leaves them nowhere to go.
+ */
+async function whyNot(d: TrackerDeps, ref: string, user: User, error: string): Promise<string> {
+  if (reducesContact(ref)) return error;
+  const taskId = await taskOfRef(d, ref);
+  const task = taskId === null ? null : await d.store.getTask(taskId);
+  if (!task || task.ownerId !== user.id || task.status !== "paused") return error;
+  const web = d.webEditor ? ", or open it from `/web` and press Done to end it" : "";
+  // Held for a recipient who cannot be DMed: resuming takes them off the task (delivery-health.ts `resumeTask`).
+  const without = d.health.pausesFor(task.id).length > 0 ? ", without whoever I could not DM" : "";
+  return `That task is paused. \`/task resume ${task.id}\` starts it again${without}${web}.`;
 }
 
 /**

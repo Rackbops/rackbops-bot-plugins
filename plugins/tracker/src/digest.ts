@@ -1,7 +1,9 @@
 import { formatInstant, hasFired, wallClock, zonedInstant, type Notifier, type Occurrence, type Store, type Task, type User } from "@rackbops/docket-core";
 import type { PluginLog } from "../../../packages/api/contract.js";
 import type { DeliveryHealth } from "./delivery-health.js";
+import { DAILY, type DigestStops } from "./digest-stops.js";
 import { MAX_CONTENT, wrapBareUrls } from "./notifier.js";
+import type { DigestMessage } from "./stop.js";
 
 /**
  * The daily "today and overdue" digest (plan 5.5): at most one DM per person a day, at their preferred
@@ -52,6 +54,9 @@ import { MAX_CONTENT, wrapBareUrls } from "./notifier.js";
  * Late but same-day: the digest goes at the first `notify` tick at or after the hour, so one the bot
  * was down for goes out when it is back, until the person's midnight; a day missed entirely is not
  * sent the next day.
+ *
+ * Its DM carries Stop (stop.ts, #420): a person who pressed it is passed by without a claim, like a
+ * paused one, until `/settings digest` puts it back.
  */
 
 /** The task types a digest lists: those whose runs wait on the owner's answer. */
@@ -180,6 +185,8 @@ export interface DigestDeps {
   notifier: Notifier;
   log: PluginLog;
   health?: DeliveryHealth;
+  /** Whose daily digest is stopped (digest-stops.ts); absent, nobody's. */
+  stops?: DigestStops;
 }
 
 export interface DigestResult {
@@ -210,7 +217,7 @@ export async function runDigests(d: DigestDeps, now: Date, signal?: AbortSignal)
       continue;
     }
     if (day.hour < user.preferredHour) continue;
-    if (d.health?.isPaused(user.id)) continue;
+    if (d.health?.isPaused(user.id) || d.stops?.has(user.id, DAILY)) continue;
     // Read before writing: today claimed (its `at` is today's hour) or a digest due less than the
     // gap ago passes the person by without the write lock. A claim dated in the future is ignored.
     // The claim's `at` is never after `now` (an hour a fall-back repeats can resolve to its later pass).
@@ -230,7 +237,8 @@ export async function runDigests(d: DigestDeps, now: Date, signal?: AbortSignal)
     }
     if (text === null) continue;
     try {
-      await d.notifier.sendDm(user.id, { text });
+      const message: DigestMessage = { text, stop: { kind: "digest", userId: user.id, which: DAILY } };
+      await d.notifier.sendDm(user.id, message);
       result.sent++;
     } catch (err) {
       // Claimed, so never resent: the notifier has counted a closed DM toward the person's pause.

@@ -26,6 +26,7 @@ import type { HostApi, PluginLog } from "../../../packages/api/contract.js";
 import { decideAccess, type Membership, type Need } from "./access.js";
 import type { Admissions } from "./admissions.js";
 import type { Ceilings } from "./ceilings.js";
+import type { DigestStops } from "./digest-stops.js";
 import { type DeliveryHealth, PAUSE_AFTER, resumedNotice } from "./delivery-health.js";
 import type { HistoryReads } from "./history.js";
 import type { RunNowReads } from "./run-now.js";
@@ -86,6 +87,8 @@ export interface TrackerDeps {
   roster: Roster;
   /** People's own daily ceilings, raised by an admin (ceilings.ts; plan 5.7). */
   ceilings: Ceilings;
+  /** The digests people stopped by the button on them (digest-stops.ts, #420). */
+  digestStops: DigestStops;
   /** `TRACKER_BUDGET_UNLIMITED`: no daily ceiling holds a run (usage.ts); the admin's pages say so. */
   budgetUnlimited?: boolean;
   /** Whether the web area (and its task editor) is set up: `TRACKER_WEB_URL`. Answers mention it only then. */

@@ -475,7 +475,7 @@ describe("consent, the opt-out, and the Reply modal", () => {
     await tick(w.plugin);
     const [owners, curlys] = w.sent.slice(-2);
     expect(owners?.userId).toBe(LARRY);
-    expect(buttonIds(owners)).toEqual(["tracker:d.o.o1", "tracker:s.o.o1", "tracker:r.o.o1"]);
+    expect(buttonIds(owners)).toEqual(["tracker:d.o.o1", "tracker:s.o.o1", "tracker:r.o.o1", "tracker:p.t.t1"]);
     expect(curlys?.userId).toBe(CURLY);
     expect(buttonIds(curlys)).toEqual(["tracker:q.o.o1", "tracker:r.o.o1"]);
 
@@ -785,6 +785,30 @@ describe("the Reply path's gates (#162)", () => {
     expect(await historyOf(w)).toContain("- Thu Oct 1, 9:00 -- done; Larry done");
     expect((await pressButton(w.plugin, renewed, LARRY, "Netflix")).edits[0]?.content).toBe("Netflix\n\n-- Recorded: renewed.");
     expect(await historyOf(w, "t2")).toContain("Larry chose renewed");
+  });
+
+  it("Stop works for an owner who left the server; Done on the stopped task says how to go on; answering a repeating run keeps Stop", async () => {
+    const members = new Set([ADMIN, LARRY]);
+    const w = world({ members });
+    await withLarry(w);
+    await slash(w.plugin, "remind", LARRY, { strings: { text: "bins out", when: "9am", repeat: "day" } });
+    w.clock.set("2026-10-01T13:00:00.000Z");
+    await tick(w.plugin);
+    const done = await pressButton(w.plugin, "tracker:d.o.o1", LARRY);
+    const row = done.edits[0]?.components[0] as { toJSON(): { components: { custom_id: string }[] } };
+    expect(row.toJSON().components.map((c) => c.custom_id)).toEqual(["tracker:r.o.o1", "tracker:p.t.t1"]);
+    w.clock.set("2026-10-02T13:00:00.000Z");
+    await tick(w.plugin);
+    expect(w.sent).toHaveLength(2);
+    members.delete(LARRY);
+    const stopped = await pressButton(w.plugin, "tracker:p.t.t1", LARRY);
+    expect(stopped.edits).toEqual([]); // the DM and its other buttons stay
+    expect(stopped.followUps[0]).toStartWith("Stopped `t1` bins out.");
+    members.add(LARRY);
+    expect((await pressButton(w.plugin, buttonIds(w.sent[1])[0] as string, LARRY)).followUps).toEqual(["That task is paused. `/task resume t1` starts it again."]);
+    w.clock.set("2026-10-03T13:00:00.000Z");
+    await tick(w.plugin);
+    expect(w.sent).toHaveLength(2);
   });
 
   it("a modal submitted while membership cannot be checked is refused, and nothing is stored", async () => {
