@@ -192,7 +192,9 @@ async function whyNot(d: TrackerDeps, ref: string, user: User, error: string): P
   const task = taskId === null ? null : await d.store.getTask(taskId);
   if (!task || task.ownerId !== user.id || task.status !== "paused") return error;
   const web = d.webEditor ? ", or open it from `/web` and press Done to end it" : "";
-  return `That task is paused. \`/task resume ${task.id}\` starts it again${web}.`;
+  // Held for a recipient who cannot be DMed: resuming takes them off the task (delivery-health.ts `resumeTask`).
+  const without = d.health.pausesFor(task.id).length > 0 ? ", without whoever I could not DM" : "";
+  return `That task is paused. \`/task resume ${task.id}\` starts it again${without}${web}.`;
 }
 
 /**

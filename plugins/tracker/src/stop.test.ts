@@ -3,6 +3,7 @@ import { GiftLedger, type Schedule } from "@rackbops/docket-core";
 import type { HostMessage } from "../../../packages/api/contract.js";
 import { hostButtons, MAX_BUTTONS, parseCustomId, replyButtonId, stopButtonId } from "./buttons.js";
 import { DAILY, DigestStops } from "./digest-stops.js";
+import { DeliveryHealth, PAUSE_AFTER } from "./delivery-health.js";
 import { runDigests } from "./digest.js";
 import { runGiftDigests } from "./gift-digest.js";
 import { SqliteGiftStore } from "./gift-store.js";
@@ -144,14 +145,19 @@ describe("pressing Stop on a task", () => {
     s.db.close();
   });
 
-  it("does not call a task held for failed DMs stopped: it goes on by itself", async () => {
+  it("on a task held for a recipient's failed DMs, stays stopped when that recipient is back, and resumes with them", async () => {
     const s = await setup();
     const task = await s.make("scout", DAILY_AT_9);
-    await s.store.updateTask(task.id, { status: "paused", at: AT });
-    s.db.query("INSERT INTO delivery_pauses (task_id, user_id, at) VALUES (?, ?, ?)").run(task.id, s.larry.id, AT);
-    const [said] = await press(s.plugin, `tracker:p.t.${task.id}`, LARRY);
-    expect(said).toContain("on hold because a DM could not be delivered");
-    expect(said).toContain("press Done");
+    await s.store.setRecipient(task.id, s.curly.id, "accepted", AT);
+    const health = new DeliveryHealth(s.db, s.store);
+    for (let n = 0; n < PAUSE_AFTER; n++) await health.recordFailure(s.curly.id, "closed", AT);
+    expect(health.pausesFor(task.id)).toEqual([s.curly.id]);
+    expect((await press(s.plugin, `tracker:p.t.${task.id}`, LARRY))[0]).toStartWith(`Stopped \`${task.id}\``);
+    await slash(s.plugin, "tasks", CURLY); // Curly is back: a held task would go on here
+    expect(health.isPaused(s.curly.id)).toBe(false);
+    expect((await s.store.getTask(task.id))?.status).toBe("paused");
+    expect(await slash(s.plugin, "task", LARRY, { sub: "resume", strings: { task: task.id } })).toBe(`Resumed \`${task.id}\`.`);
+    expect((await s.store.listRecipients(task.id)).map((r) => r.userId)).toEqual([s.curly.id]);
     s.db.close();
   });
 });
@@ -175,7 +181,7 @@ describe("Stop on a digest", () => {
     expect(await slash(s.plugin, "settings", LARRY, { sub: "digest", booleans: { on: true } })).toBe("Your digests are already on.");
     expect((await run("2026-10-03T13:00:00.000Z")).claimed).toBe(3);
     expect(await slash(s.plugin, "settings", LARRY, { sub: "digest", booleans: { on: false } })).toContain("is now off");
-    expect(s.stops.has(s.larry.id, DAILY)).toBe(true);
+    expect([s.stops.has(s.larry.id, DAILY), s.stops.has(s.larry.id, "go1")]).toEqual([true, false]);
     new Roster(s.db).erase(s.larry.id);
     expect(s.stops.has(s.larry.id, DAILY)).toBe(false);
     s.db.close();
@@ -193,6 +199,7 @@ describe("Stop on a digest", () => {
     const id = s.dms[0]?.buttons?.[0]?.customId as string;
     expect(id).toBe(`tracker:p.d.${s.larry.id}.${occasion.id}`);
     expect((await press(s.plugin, id, LARRY))[0]).toStartWith("Stopped your gift digest.");
+    expect(s.stops.has(s.larry.id, DAILY)).toBe(false); // the daily digest goes on
     expect(await run("2026-10-03T14:00:00.000Z")).toEqual({ sent: 0, failed: 0 });
     const token = await makeToken(s, await signIn(s.plugin, LARRY));
     // An edit that says nothing of the digest leaves it stopped; one asking for it lifts the stop.
@@ -203,6 +210,13 @@ describe("Stop on a digest", () => {
     expect((await api(s.plugin, "PATCH", `/gifts/occasions/${occasion.id}`, { token, body: { expectedRevision: revision, digest: true } })).status).toBe(200);
     expect(s.stops.has(s.larry.id, occasion.id)).toBe(false);
     expect(await run("2026-10-04T14:00:00.000Z")).toEqual({ sent: 1, failed: 0 });
+    // A batch row that asks for it lifts the stop too.
+    await press(s.plugin, id, LARRY);
+    expect(s.stops.has(s.larry.id, occasion.id)).toBe(true);
+    const now = (await gifts.get("occasion", s.larry.id, occasion.id))?.revision;
+    const batch = await api(s.plugin, "POST", "/gifts/batch", { token, body: { writes: [{ op: "update", collection: "occasions", id: occasion.id, expectedRevision: now, fields: { digest: true } }] } });
+    expect(((await batch.json()) as { results: { status: number }[] }).results.map((r) => r.status)).toEqual([200]);
+    expect(s.stops.has(s.larry.id, occasion.id)).toBe(false);
     s.db.close();
   });
 });

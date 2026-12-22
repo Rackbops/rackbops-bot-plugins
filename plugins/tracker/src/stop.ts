@@ -3,11 +3,11 @@ import type { HostButton } from "../../../packages/api/contract.js";
 import { ownTask, type TrackerDeps } from "./actions.js";
 import { MAX_BUTTONS, stopButtonId, type StopTarget } from "./buttons.js";
 import { DAILY } from "./digest-stops.js";
-import { pauseTask } from "./manage.js";
+import { stopTask } from "./manage.js";
 
 /**
  * The Stop button on every recurring DM (rackbops-bot-plugins#420). On a run of a task that repeats
- * it pauses the task (manage.ts `pauseTask`, the web's Pause), never ends it: one tap in a DM is easy
+ * it pauses the task (manage.ts `stopTask`, the web's Pause), never ends it: one tap in a DM is easy
  * to do by accident, and `/task resume` puts it back. On a digest, which is no task, it stops that
  * digest (digest-stops.ts) until `/settings digest`. Only the owner's copy carries it; a recipient's
  * has docket's opt-out.
@@ -52,22 +52,19 @@ export const NOT_YOURS_TO_STOP = "That is not yours to stop.";
 export async function pressStop(d: TrackerDeps, discordId: string, target: StopTarget): Promise<string> {
   const person = await d.store.findUserByDiscordId(discordId);
   if (!person) return NOT_YOURS_TO_STOP;
-  return target.kind === "task" ? stopTask(d, person, target.taskId) : stopDigest(d, person, target);
+  return target.kind === "task" ? stopOwnTask(d, person, target.taskId) : stopDigest(d, person, target);
 }
 
-async function stopTask(d: TrackerDeps, user: User, taskId: string): Promise<string> {
+async function stopOwnTask(d: TrackerDeps, user: User, taskId: string): Promise<string> {
   const task = await ownTask(d, user, taskId);
   if (!task) return NOT_YOURS_TO_STOP;
   if (task.status === "archived") return "That task was deleted; it sends nothing more.";
   if (task.status === "done") return "That task has finished; it sends nothing more.";
-  if (task.status === "paused") {
-    // Held for failed DMs, not by its owner: it goes on by itself, so "already stopped" would be false.
-    if (d.health.pausesFor(task.id).length > 0) {
-      return `\`${task.id}\` is on hold because a DM could not be delivered, and goes on by itself once DMs work again.${d.webEditor ? " To stop it for good, open it from `/web` and press Done." : ""}`;
-    }
+  // One held for failed DMs is not stopped yet: that hold lifts without its owner asking.
+  if (task.status === "paused" && d.health.pausesFor(task.id).length === 0) {
     return `\`${task.id}\` is stopped already. \`/task resume ${task.id}\` starts it again.`;
   }
-  const paused = await pauseTask(d, user, task.id);
+  const paused = await stopTask(d, user, task.id);
   if (!paused.ok) return paused.error;
   return `Stopped \`${task.id}\` ${task.title}. Nothing more is sent until you resume it: \`/task resume ${task.id}\``;
 }

@@ -178,6 +178,11 @@ export class DeliveryHealth {
     );
   }
 
+  /** Takes these pauses off a task its owner pauses themselves (manage.ts `stopTask`), so no resume here undoes theirs. Only from inside `exclusive`. */
+  forgetPauses(taskId: string): void {
+    this.db.query("DELETE FROM delivery_pauses WHERE task_id = ?").run(taskId);
+  }
+
   /** A DM went through: the run of failures is over. */
   recordSuccess(userId: string): void {
     this.db.query("UPDATE delivery_health SET failures = 0 WHERE user_id = ? AND paused_at IS NULL").run(userId);

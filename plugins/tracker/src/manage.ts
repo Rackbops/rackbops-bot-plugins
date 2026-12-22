@@ -57,10 +57,21 @@ export function pauseTask(d: TrackerDeps, user: User, taskId: string): Promise<D
   return locked(d, taskId, () => d.health.exclusive(() => pauseLocked(d, user, taskId)));
 }
 
-async function pauseLocked(d: TrackerDeps, user: User, taskId: string): Promise<Done> {
+/**
+ * The Stop button's pause (stop.ts, #420): `pauseTask`, but a task held for failed DMs becomes the
+ * owner's own pause too, or it would go on by itself once that hold lifts. `/task resume` then keeps
+ * its recipients; one still unreachable is held for again at the next DM.
+ */
+export function stopTask(d: TrackerDeps, user: User, taskId: string): Promise<Done> {
+  return locked(d, taskId, () => d.health.exclusive(() => pauseLocked(d, user, taskId, true)));
+}
+
+async function pauseLocked(d: TrackerDeps, user: User, taskId: string, evenHeld = false): Promise<Done> {
   const task = await ownLiveTask(d, user, taskId);
   if (!task) return { ok: false, error: NO_SUCH_TASK };
-  if (task.status !== "active") return { ok: false, error: `That task is ${task.status}, not active.` };
+  const held = evenHeld && task.status === "paused" && d.health.pausesFor(task.id).length > 0;
+  if (held) d.health.forgetPauses(task.id);
+  else if (task.status !== "active") return { ok: false, error: `That task is ${task.status}, not active.` };
   const at = d.clock.now().toISOString();
   await d.store.updateTask(task.id, { status: "paused", at });
   await d.store.addTaskEvent({ taskId: task.id, actorId: user.id, kind: "paused", detail: "paused by the owner", at });

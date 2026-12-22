@@ -87,7 +87,6 @@ export interface UndeliveredRow {
 
 /** The tables the erasure touches, in the order it deletes from them. Every table in the schema is here. */
 export const ERASED_TABLES = [
-  DIGEST_STOPS_TABLE,
   "events",
   "deliveries",
   "replies",
@@ -102,6 +101,7 @@ export const ERASED_TABLES = [
   "occurrences",
   "tasks",
   ...GIFT_TABLES,
+  DIGEST_STOPS_TABLE,
   ...SHOP_TABLES,
   "invite_blocks",
   "admissions",
