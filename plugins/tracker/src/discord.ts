@@ -15,6 +15,7 @@ import {
   withNotice,
 } from "./actions.js";
 import { resumeTask } from "./manage.js";
+import { setDigest } from "./stop.js";
 import { CURRENCY_LENGTH, DATE_LENGTH, MAX_AMOUNT, MAX_GIFT_TEXT, MAX_CONFIRM_TEXT, MAX_EXCLUDE_TEXT, MAX_NEAR, MAX_NOTE, MAX_REMINDER_TEXT, MAX_SOCIAL, MAX_TASK_ID, MAX_TITLE, MAX_URL, MAX_WHEN, MAX_ZONE } from "./limits.js";
 import { remind, type Repeat } from "./reminders.js";
 import { MAX_CONTEXT_CHARS, MAX_QUESTION_CHARS, researchCommand } from "./research.js";
@@ -630,8 +631,19 @@ export function createSurface(w: SurfaceWiring): { commands: PluginCommand[]; in
               .setName("hour")
               .setDescription("The hour (0-23) a reminder without a time reaches you")
               .addIntegerOption((o) => o.setName("hour").setDescription("0-23, in your time zone").setRequired(true).setMinValue(0).setMaxValue(23)),
+          )
+          .addSubcommand((s) =>
+            s
+              .setName("digest")
+              .setDescription("Turn your daily digest off, or your digests back on")
+              .addBooleanOption((o) => o.setName("on").setDescription("False stops the daily digest; True starts every digest you stopped").setRequired(true)),
           ),
-      handle: (interaction) => run(interaction, "registered", (d, user) => setHour(d, user, interaction.options.getInteger("hour", true))),
+      handle: (interaction) =>
+        run(interaction, "registered", async (d, user) =>
+          interaction.options.getSubcommand() === "digest"
+            ? setDigest(d, user, interaction.options.getBoolean("on", true))
+            : setHour(d, user, interaction.options.getInteger("hour", true)),
+        ),
     },
     {
       name: "gift",

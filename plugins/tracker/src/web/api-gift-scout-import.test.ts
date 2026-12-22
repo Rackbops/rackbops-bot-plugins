@@ -114,9 +114,9 @@ describe("save a scout finding as a gift idea (docket#101)", () => {
     await notifier.sendDm(w.larryId, { text, ref: { taskId: w.scout.id, occurrenceId: "o9" } });
     await notifier.sendDm(w.curlyId, { text, ref: { taskId: w.scout.id, occurrenceId: "o9" } });
     await notifier.sendDm(w.larryId, { text: "Scout: birding\n\nNothing new this time.", ref: { taskId: w.scout.id, occurrenceId: "o1" } });
-    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:g.f.${w.f1.id}|1. Save as gift idea`, `tracker:g.f.${w.f2.id}|2. Save as gift idea`]);
+    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:p.t.${w.scout.id}|Stop`, `tracker:g.f.${w.f1.id}|1. Save as gift idea`, `tracker:g.f.${w.f2.id}|2. Save as gift idea`]);
     expect(sent[1]?.buttons).toEqual(["tracker:r.o.o9|Reply"]);
-    expect(sent[2]?.buttons).toEqual(["tracker:r.o.o1|Reply"]);
+    expect(sent[2]?.buttons).toEqual(["tracker:r.o.o1|Reply", `tracker:p.t.${w.scout.id}|Stop`]);
     w.db.close();
   });
 
@@ -127,12 +127,12 @@ describe("save a scout finding as a gift idea (docket#101)", () => {
     const { sent, notifier } = await dmNotifier(w);
     const text = scoutDm([["Bird lamp", "https://shop.example.com/lamp"], ["Field guide to owls", "https://shop.example.com/owls"]]);
     await notifier.sendDm(w.larryId, { text, ref: { taskId: w.scout.id, occurrenceId: "o9" } });
-    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:g.f.${lamp.id}|1. Save as gift idea`, `tracker:g.f.${w.f1.id}|2. Save as gift idea`]);
+    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:p.t.${w.scout.id}|Stop`, `tracker:g.f.${lamp.id}|1. Save as gift idea`, `tracker:g.f.${w.f1.id}|2. Save as gift idea`]);
     // Stored by this run too, and again by a later one: the button takes this run's own row.
     const lampNow = await w.store.addFinding({ taskId: w.scout.id, ownerId: w.larryId, occurrenceId: "o9", type: "scout", text: "Bird lamp -- fits birding", tags: ["scout", "general"], source: "https://shop.example.com/lamp", at: AT });
     await w.store.addFinding({ taskId: w.scout.id, ownerId: w.larryId, occurrenceId: "o10", type: "scout", text: "Field guide to owls -- fits birding", tags: ["scout", "general"], source: "https://shop.example.com/owls", at: "2026-10-02T12:00:00.000Z" });
     await notifier.sendDm(w.larryId, { text, ref: { taskId: w.scout.id, occurrenceId: "o9" } });
-    expect(sent[1]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:g.f.${lampNow.id}|1. Save as gift idea`, `tracker:g.f.${w.f1.id}|2. Save as gift idea`]);
+    expect(sent[1]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:p.t.${w.scout.id}|Stop`, `tracker:g.f.${lampNow.id}|1. Save as gift idea`, `tracker:g.f.${w.f1.id}|2. Save as gift idea`]);
     w.db.close();
   });
 
@@ -148,7 +148,7 @@ describe("save a scout finding as a gift idea (docket#101)", () => {
       ["Feeder camera", "https://shop.example.com/cam"],
     ]);
     await notifier.sendDm(w.larryId, { text, ref: { taskId: w.scout.id, occurrenceId: "o9" } });
-    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:g.f.${w.f2.id}|4. Save as gift idea`]);
+    expect(sent[0]?.buttons).toEqual(["tracker:r.o.o9|Reply", `tracker:p.t.${w.scout.id}|Stop`, `tracker:g.f.${w.f2.id}|4. Save as gift idea`]);
     expect(sent[0]?.buttons.join(" ")).not.toContain(ebay.id);
     expect(sent[0]?.buttons.join(" ")).not.toContain(tagged.id);
     w.db.close();

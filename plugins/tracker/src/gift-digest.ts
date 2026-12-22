@@ -2,7 +2,9 @@ import type { Database } from "bun:sqlite";
 import { decideGiftDigest, type GiftLedger, giftBuckets, giftDigestKey, type Notifier, type Store, wallClock } from "@rackbops/docket-core";
 import type { PluginLog } from "../../../packages/api/contract.js";
 import type { DeliveryHealth } from "./delivery-health.js";
+import type { DigestStops } from "./digest-stops.js";
 import { digestOwners, getDigestState, putDigestState } from "./gift-store.js";
+import type { DigestMessage } from "./stop.js";
 
 /**
  * The opt-in gift digest (docket#103) on the notify tick, after the daily digest (digest.ts): for
@@ -23,6 +25,9 @@ import { digestOwners, getDigestState, putDigestState } from "./gift-store.js";
  * already sent today (its stored `sentOn`), nothing of the ledger is read either: docket would say
  * "not-yet" or "sent-today" with no state to store, so the outcome is the same.
  *
+ * Its DM carries Stop (stop.ts, #420): an occasion whose digest was stopped is passed by, whatever its
+ * `digest` says, until `/settings digest` or a task API change that sets `digest: true` puts it back.
+ *
  * It runs only while the daily digest does: `options.digest: false` (index.ts) turns both off.
  */
 
@@ -34,6 +39,8 @@ export interface GiftDigestDeps {
   log: PluginLog;
   isRegistered: (userId: string) => boolean;
   health?: DeliveryHealth;
+  /** The occasions whose digest was stopped (digest-stops.ts); absent, none. */
+  stops?: DigestStops;
 }
 
 export interface GiftDigestResult {
@@ -60,7 +67,7 @@ export async function runGiftDigests(d: GiftDigestDeps, now: Date, signal?: Abor
     }
     if (local.hour < user.preferredHour) continue;
     const today = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
-    const open = occasionIds.filter((id) => getDigestState(d.db, user.id, id)?.sentOn !== today);
+    const open = occasionIds.filter((id) => !d.stops?.has(user.id, id) && getDigestState(d.db, user.id, id)?.sentOn !== today);
     if (open.length === 0) continue;
     const all = { includeArchived: true };
     const occasions = (await d.gifts.list("occasion", user.id)).filter((o) => o.digest === true && open.includes(o.id));
@@ -89,7 +96,8 @@ export async function runGiftDigests(d: GiftDigestDeps, now: Date, signal?: Abor
       putDigestState(d.db, user.id, occasion.id, decision.state);
       if (!claimed) continue;
       try {
-        await d.notifier.sendDm(user.id, { text: decision.text });
+        const message: DigestMessage = { text: decision.text, stop: { kind: "digest", userId: user.id, which: occasion.id } };
+        await d.notifier.sendDm(user.id, message);
         result.sent++;
       } catch (err) {
         // Claimed, so never resent: the notifier has counted a closed DM toward the person's pause.

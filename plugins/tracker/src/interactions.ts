@@ -11,10 +11,11 @@ import {
 import type { PluginInteractionHandler } from "../../../packages/api/contract.js";
 import { decideAccess, NOT_ADMITTED } from "./access.js";
 import { clip, enter, MAX_ANSWER, type TrackerDeps } from "./actions.js";
-import { MAX_REPLY_TEXT, modalId, parseCustomId, REPLY_FIELD, replyButtonId } from "./buttons.js";
+import { MAX_REPLY_TEXT, modalId, parseCustomId, REPLY_FIELD, replyButtonId, stopButtonId, type StopTarget } from "./buttons.js";
 import { EPHEMERAL, FAILED, type Interactionish, NO_MENTIONS, STARTING, type SurfaceContext } from "./discord-common.js";
 import { saveFindingIdea } from "./gift-scout.js";
 import { press, reducesContact, replyRefusal, submitReply } from "./press.js";
+import { pressStop } from "./stop.js";
 
 /**
  * The buttons and the Reply modal (plan 5.5): a press with one of docket's reply references, the
@@ -23,9 +24,11 @@ import { press, reducesContact, replyRefusal, submitReply } from "./press.js";
  * and writes nothing (a resume included) until the modal comes back with the membership checked.
  */
 
-export function replyRow(occurrenceId: string): ActionRowBuilder<ButtonBuilder> {
+/** What an answered DM keeps: Reply, and Stop while its task still repeats. */
+export function replyRow(occurrenceId: string, stopTaskId: string | null = null): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(replyButtonId(occurrenceId)).setLabel("Reply").setStyle(ButtonStyle.Secondary),
+    ...(stopTaskId !== null ? [new ButtonBuilder().setCustomId(stopButtonId({ kind: "task", taskId: stopTaskId })).setLabel("Stop").setStyle(ButtonStyle.Secondary)] : []),
   );
 }
 
@@ -65,12 +68,12 @@ export function createInteractionHandler(c: SurfaceContext): PluginInteractionHa
       return { notice: entry.notice, pressed: await press(d, entry.user, ref) };
     });
     if (result.pressed.ok) {
-      const { status, keepReplyFor } = result.pressed;
+      const { status, keepReplyFor, keepStopFor } = result.pressed;
       // The status is what the presser came for: clip the DM, never it (#205 discord-1).
       const suffix = `\n\n-- ${status}`;
       await interaction.editReply({
         content: `${clip(interaction.message.content, MAX_ANSWER - suffix.length)}${suffix}`,
-        components: keepReplyFor ? [replyRow(keepReplyFor)] : [],
+        components: keepReplyFor ? [replyRow(keepReplyFor, keepStopFor)] : [],
         ...NO_MENTIONS,
       });
     } else {
@@ -102,6 +105,17 @@ export function createInteractionHandler(c: SurfaceContext): PluginInteractionHa
               : `Not saved: ${saved.problems.join("; ")}.`;
       return entry.notice ? `${entry.notice}\n\n${body}` : body;
     });
+    await interaction.followUp({ content: clip(content), ...EPHEMERAL, ...NO_MENTIONS });
+  }
+
+  /**
+   * Stop (stop.ts, #420): pauses the task or stops the digest, in the one queue, for whoever it
+   * belongs to. Ungated, as opting out is. The DM and its other buttons stay as they are, so its
+   * finds can still be saved; the answer is ephemeral.
+   */
+  async function onStop(interaction: MessageComponentInteraction, d: TrackerDeps, target: StopTarget) {
+    await interaction.deferUpdate();
+    const content = await c.queue(() => pressStop(d, interaction.user.id, target));
     await interaction.followUp({ content: clip(content), ...EPHEMERAL, ...NO_MENTIONS });
   }
 
@@ -161,6 +175,7 @@ export function createInteractionHandler(c: SurfaceContext): PluginInteractionHa
       if (interaction.isMessageComponent() && parsed.kind === "reply-button") return await onReplyButton(interaction, d, parsed.occurrenceId);
       if (interaction.isMessageComponent() && parsed.kind === "ref") return await onButton(interaction, d, parsed.ref);
       if (interaction.isMessageComponent() && parsed.kind === "gift-idea") return await onGiftIdea(interaction, d, parsed.findingId);
+      if (interaction.isMessageComponent() && parsed.kind === "stop") return await onStop(interaction, d, parsed.target);
       await interaction.reply({ content: "That is not one of mine.", ...EPHEMERAL });
     } catch (err) {
       c.log.error(`interaction ${interaction.customId} failed`, err);

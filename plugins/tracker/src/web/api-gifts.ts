@@ -508,7 +508,11 @@ export function giftWrite(w: Writer, user: User, r: GiftRoute, body: Record<stri
       case "collection":
         return writeOne(gifts, meta, r.collection, null, body);
       case "record":
-        return writeOne(gifts, meta, r.collection, r.id, body);
+        return writeOne(gifts, meta, r.collection, r.id, body).then((answer) => {
+          // Asked for again: a Stop pressed on that occasion's digest (digest-stops.ts, #420) is lifted.
+          if (r.collection === "occasions" && answer.status === 200 && body.digest === true) w.d.digestStops.lift(user.id, r.id);
+          return answer;
+        });
       case "members":
         return members(gifts, meta, r.id, body);
       case "sync":

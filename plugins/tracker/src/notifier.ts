@@ -2,6 +2,7 @@ import { DeliveryFailedError, ExecutorUnavailableError, type Clock, type Notifie
 import type { HostApi, HostDelivery, HostMessage, PluginLog } from "../../../packages/api/contract.js";
 import { hostButtons, MAX_BUTTONS } from "./buttons.js";
 import { findingButtons } from "./gift-scout.js";
+import { stopTargetOf, withStop } from "./stop.js";
 import type { DeliveryHealth } from "./delivery-health.js";
 
 /**
@@ -35,6 +36,10 @@ import type { DeliveryHealth } from "./delivery-health.js";
  * A scout or news run's DM to its owner also carries "Save as gift idea" buttons, one per finding
  * (gift-scout.ts, docket#101). Reading them is best effort: a failure is logged and the DM goes
  * without them.
+ *
+ * A recurring task's DM to its owner, and a digest's, also carries Stop (stop.ts, #420), placed before
+ * the gift idea buttons so they never crowd it out. Best effort too: a failed read is logged and the
+ * DM goes without it.
  *
  * Each "cannot be messaged" and each unknown user counts toward pausing the person's delivery (so
  * the owner of a task hears when a recipient's account is gone), and each DM that goes through
@@ -215,6 +220,11 @@ export function createDmNotifier(d: DmNotifierDeps): Notifier {
       }
 
       let buttons = hostButtons(message);
+      try {
+        buttons = withStop(buttons, await stopTargetOf(d.store, userId, message));
+      } catch (err) {
+        d.log.warn(`DM sent without its Stop button: reading the task failed (${err instanceof Error ? err.message : String(err)})`);
+      }
       try {
         buttons = [...buttons, ...(await findingButtons(d.store, userId, message, MAX_BUTTONS - buttons.length))];
       } catch (err) {

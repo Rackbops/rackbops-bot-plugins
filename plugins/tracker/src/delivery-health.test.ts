@@ -523,7 +523,7 @@ describe("the notifier on a host that predates buttons", () => {
     const log = { info() {}, warn: (m: string) => void warnings.push(m), error() {} };
     const out = await runNotifyTick({ store: s.store, clock: s.clock, types: TRACKER_TYPES, dm, log, health: s.health });
     expect(out).toEqual({ kind: "ran", result: { ran: 1, failed: 0, skipped: 0 } });
-    expect(calls.map((m) => m.buttons?.length ?? 0)).toEqual([3, 0]);
+    expect(calls.map((m) => m.buttons?.length ?? 0)).toEqual([4, 0]);
     expect(warnings.some((w) => w.includes("without buttons"))).toBe(true);
     const occurrence = (await s.store.listOccurrences({ taskId: s.task.id }))[0];
     expect((await s.store.listDeliveries({ occurrenceId: occurrence?.id ?? "" })).map((d) => [d.userId, d.status, d.messageId])).toEqual([[s.owner.id, "sent", "m1"]]);

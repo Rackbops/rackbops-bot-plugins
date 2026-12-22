@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { BUSY_TIMEOUT_MS } from "./schema.js";
+import { DIGEST_STOPS_TABLE } from "./digest-stops.js";
 import { GIFT_TABLES } from "./gift-store.js";
 import { SHOP_TABLES } from "./shop-checks.js";
 import { deleteDeliveriesOf, deleteFindingsOf } from "./store.js";
@@ -86,6 +87,7 @@ export interface UndeliveredRow {
 
 /** The tables the erasure touches, in the order it deletes from them. Every table in the schema is here. */
 export const ERASED_TABLES = [
+  DIGEST_STOPS_TABLE,
   "events",
   "deliveries",
   "replies",
@@ -404,6 +406,8 @@ export class Roster {
       // Their gift ledger (gift-store.ts): every record, event and idempotency key they own. Another
       // owner's gift records name gift recipients, never a tracker person, so nothing else goes.
       for (const table of GIFT_TABLES) del(table, "owner_id = ?", userId);
+      // The digests they stopped (digest-stops.ts).
+      del(DIGEST_STOPS_TABLE, "user_id = ?", userId);
       // The shop checks they asked for and their watches waiting on one (shop-checks.ts); a shop's
       // verdict names no person and stays.
       for (const table of SHOP_TABLES) del(table, "owner_id = ?", userId);

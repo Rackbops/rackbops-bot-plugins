@@ -144,8 +144,8 @@ describe("runDigests (plan 5.5)", () => {
         "`/task done` marks a reminder done, `/task decide` answers a renewal, `/task snooze` puts either off; `/tasks` lists everything.",
       ].join("\n"),
     );
-    // No buttons: a digest is about many runs, each answered by its own command or message.
-    expect(s.calls[1]?.message.buttons).toBeUndefined();
+    // Only Stop: a digest is about many runs, each answered by its own command or message.
+    expect(s.calls[1]?.message.buttons).toEqual([{ customId: `tracker:p.d.${s.owner.id}.daily`, label: "Stop", style: "secondary" }]);
 
     // Exactly once: later the same day, nothing more.
     s.clock.set("2026-10-05T20:00:00.000Z");
